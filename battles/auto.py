@@ -42,6 +42,7 @@ from .models import AutoBattleRun, AutoBattleSettings, Battle
 from .services import (IV_KEYS, BattleError, choose_move, flee, roll_wild_level,
                        start_wild_battle, throw_ball, to_combatant)
 
+# ⚠ Regras documentadas no PROJECT_CONTEXT_POKE_WARS.md (changelog da fase 6): se mudar, atualize o .md.
 RARITY_ORDER = [key for key, _ in EspeciePokemon.RARIDADE_CHOICES]   # comum ... mitico
 RARITY_LABELS = dict(EspeciePokemon.RARIDADE_CHOICES)
 MAX_ENCOUNTERS = 20         # limite de encontros por clique (cada um roda vários turnos no servidor)

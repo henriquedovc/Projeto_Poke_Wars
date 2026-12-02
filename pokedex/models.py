@@ -3,6 +3,9 @@ from jogadores.models import PerfilJogador
 
 
 class EspeciePokemon(models.Model):
+    # ⚠ A ORDEM importa (da mais comum para a mais rara): shop/lures.py e battles/auto.py usam a
+    #   posição na lista. As chaves ('comum'...) estão salvas no banco e repetidas em gacha.py,
+    #   shop/economy.py, shop/lures.py, migração shop/0002 e nas classes CSS (.rarity--comum...).
     RARIDADE_CHOICES = [
         ('comum', 'Comum'),
         ('incomum', 'Incomum'),
@@ -48,6 +51,8 @@ class PokemonCapturado(models.Model):
     data_captura = models.DateTimeField(auto_now_add=True)
     movimentos_atuais = models.ManyToManyField('Move', blank=True)
 
+    # ⚠ Nomes dos IVs repetidos em IV_KEYS (shop/lures.py, battles/services.py, pokedex/starter.py)
+    #   e em pokedex/gacha.py (sortear_ivs): renomear aqui = mudar lá também + migração.
     iv_hp = models.IntegerField(default=0)
     iv_ataque = models.IntegerField(default=0)
     iv_defesa = models.IntegerField(default=0)

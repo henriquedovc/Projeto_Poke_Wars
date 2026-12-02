@@ -14,6 +14,7 @@ Regras (inspiradas nos jogos oficiais, simplificadas):
 """
 from pokedex.services import equipar_golpes_iniciais
 
+# ⚠ Regras de XP documentadas no PROJECT_CONTEXT_POKE_WARS.md (changelog "XP/levels"): se mudar, atualize o .md.
 MAX_LEVEL = 100
 LOSER_XP_FRACTION = 1 / 3
 

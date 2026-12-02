@@ -1,116 +1,154 @@
+/* ⚠ Mudou este arquivo? Troque o valor de asset_v no começo de templates/base.html (senão o navegador usa a versão antiga do cache). */
 /*
- * Tema escuro do site inteiro.
+ * Modo escuro (opcional, botão lua/sol no cabeçalho).
  *
- * Este arquivo é carregado por ÚLTIMO no base.html, então ele vence os outros CSS.
- * 1) Troca os tokens de cor (:root): fundo vira azul-noite, texto e molduras viram
- *    um bege claro, como as caixas de menu dos jogos retrô à noite.
- * 2) Corrige os lugares em que uma cor era usada "ao contrário" (ex.: texto escuro
- *    sobre botão amarelo), usando --on-accent para texto em cima de cores fortes.
- * Para voltar ao tema claro, basta tirar o <link> deste arquivo do base.html.
+ * Só vale quando o <html> tem data-theme="dark" (static/js/theme.js guarda a
+ * escolha no localStorage). Fica por último no base.html para vencer os outros CSS.
+ * Visual limpo: grafite, linhas finas e discretas, sem sombra dura nem moldura
+ * dupla; o amarelo é o único destaque.
  */
 
-:root {
-  --paper: #121826;        /* fundo da página */
-  --paper-deep: #1b2335;   /* áreas afundadas (fundo dos sprites, barras) */
-  --surface: #1f2940;      /* painéis e cards */
-  --ink: #e8ead2;          /* texto e molduras */
-  --ink-soft: #a3aec4;     /* texto secundário */
-  --shadow: #04070d;       /* sombra dura dos painéis */
-  --red: #e05a50;
-  --red-deep: #ff8a7d;     /* usado como cor de texto (links, títulos pequenos): mais claro no escuro */
-  --yellow: #f9cf56;
-  --blue: #5ba9c7;
-  --green: #7cc283;
-
-  --night: #0b101b;        /* o mais escuro: cabeçalho, tela de título, carregamento */
-  --on-accent: #141a29;    /* texto e bordas em cima de amarelo, azul e tons pastel */
-  --on-red: #fff8e6;       /* texto em cima de vermelho */
+:root[data-theme="dark"] {
+  --paper: #0d1117;        /* fundo da página */
+  --paper-deep: #111821;   /* áreas afundadas (fundo dos sprites, barras) */
+  --surface: #161d27;      /* painéis e cards */
+  --ink: #dde5f0;          /* texto */
+  --ink-soft: #8f9bb0;     /* texto secundário */
+  --line: #2a3444;         /* bordas */
+  --shadow: transparent;   /* sem sombra dura */
+  --btn-shadow: transparent;
+  --frame: transparent;    /* sem moldura dupla */
+  --red: #e0574b;
+  --red-deep: #ff8a7d;     /* usado como cor de texto (links, títulos pequenos) */
+  --yellow: #f8c838;
+  --gold-text: #f8c838;
+  --blue: #6cb6d6;
+  --green: #4fd08a;
+  --night: #10151d;        /* cabeçalho, tela de título */
+  --on-accent: #141a22;    /* texto em cima de amarelo, azul e tons pastel */
+  --on-red: #fff8f0;
+  --radius: 10px;
   color-scheme: dark;
 }
 
-body {
-  background-image:
-    linear-gradient(transparent 95%, rgb(232 234 210 / 4%) 95%),
-    linear-gradient(90deg, transparent 95%, rgb(232 234 210 / 4%) 95%);
+[data-theme="dark"] body {
+  background-image: none;
 }
 
-::selection { color: var(--on-accent); }
+[data-theme="dark"] ::selection { color: var(--on-accent); }
 
-/* ---------- cabeçalho, carregamento ---------- */
+/* ---------- cabeçalho ---------- */
 
-.site-header { background: var(--night); color: var(--ink); }
-.brand-mark { border-color: var(--ink); background: linear-gradient(var(--red) 0 45%, var(--night) 45% 56%, var(--ink) 56%); }
-.brand-mark:after { background: var(--ink); border-color: var(--night); }
-.sound-toggle { border-color: var(--ink); color: var(--ink); }
+[data-theme="dark"] .site-header { background: var(--night); color: var(--ink); border-bottom: 1px solid var(--line); }
+[data-theme="dark"] .nav-links a { color: var(--ink-soft); }
+[data-theme="dark"] .nav-links a:hover,
+[data-theme="dark"] .nav-links a[aria-current=page] { color: var(--ink); }
+[data-theme="dark"] .nav-user { color: var(--ink); }
+[data-theme="dark"] .nav-coins { background: rgb(248 200 56 / 12%); color: var(--yellow); box-shadow: none; }
+[data-theme="dark"] .sound-toggle,
+[data-theme="dark"] .theme-toggle { border-color: var(--line); color: var(--ink); }
+[data-theme="dark"] .sound-toggle:hover,
+[data-theme="dark"] .theme-toggle:hover { background: var(--surface); }
+[data-theme="dark"] .theme-toggle .theme-toggle__sun { display: block; }
+[data-theme="dark"] .theme-toggle .theme-toggle__moon { display: none; }
+[data-theme="dark"] .site-header .pixel-btn--secondary { box-shadow: none; border-color: transparent; }
+[data-theme="dark"] .site-footer { border-top: 1px solid var(--line); }
 
-.preloader { background: var(--night); color: var(--ink); }
-.preloader__grid { background-image: linear-gradient(var(--ink) 1px, transparent 1px), linear-gradient(90deg, var(--ink) 1px, transparent 1px); }
-.preloader__meter { border-color: var(--ink); }
-.preloader__clash { background: radial-gradient(circle, #fff, #d3e8db 38%, transparent 72%); }
+/* ---------- painéis e botões: bordas finas, sem sombra ---------- */
 
-/* ---------- botões, chips, avisos ---------- */
+[data-theme="dark"] .pixel-panel,
+[data-theme="dark"] .poke-card,
+[data-theme="dark"] .battle-card,
+[data-theme="dark"] .battle-log,
+[data-theme="dark"] .battle-ball { border-width: 1px; }
+[data-theme="dark"] .poke-card__visual { border-bottom-width: 1px; }
+[data-theme="dark"] .poke-card:hover { transform: translateY(-3px); border-color: #3d4a5f; }
 
-.pixel-btn { border-color: var(--on-accent); box-shadow: 4px 4px 0 var(--shadow); color: var(--on-red); }
-.pixel-btn:hover { box-shadow: 2px 2px 0 var(--shadow); background: #b8403a; }
-.pixel-btn--secondary,
-.pixel-btn--blue { color: var(--on-accent); }
-.pixel-btn--secondary:hover { background: #ffe08a; }
-.pixel-btn--blue:hover { background: #8cc6dc; }
+[data-theme="dark"] .pixel-btn { border: 1px solid transparent; }
+[data-theme="dark"] .pixel-btn:hover { transform: none; background: #c9473c; }
+[data-theme="dark"] .pixel-btn:active { transform: translateY(1px); }
+[data-theme="dark"] .pixel-btn--secondary:hover { background: #ffd95e; }
+[data-theme="dark"] .pixel-btn--blue:hover { background: #8cc6dc; }
 
-.count-chip { color: var(--on-accent); border-color: var(--on-accent); }
+[data-theme="dark"] .count-chip { border-color: transparent; }
+[data-theme="dark"] .field input { background: var(--paper-deep); border-width: 1px; }
+[data-theme="dark"] .errorlist li,
+[data-theme="dark"] .message-list li { background: #2b1a1f; color: var(--ink); }
 
-.errorlist li,
-.message-list li { background: #3a2026; color: var(--ink); }
+/* ---------- raridades: contorno colorido em vez de pastel ---------- */
 
-/* ---------- raridades: os chips continuam pastel, com texto escuro ---------- */
+[data-theme="dark"] .rarity,
+[data-theme="dark"] .iv-rarity { background: transparent; border-color: currentColor; }
+[data-theme="dark"] .rarity--comum,
+[data-theme="dark"] .iv-rarity--comum { color: #b8c4ad; }
+[data-theme="dark"] .rarity--incomum,
+[data-theme="dark"] .iv-rarity--incomum { color: #8fd8ac; }
+[data-theme="dark"] .rarity--raro,
+[data-theme="dark"] .iv-rarity--raro { color: #86cff0; }
+[data-theme="dark"] .rarity--epico,
+[data-theme="dark"] .iv-rarity--epico { color: #c9a7ef; }
+[data-theme="dark"] .rarity--lendario,
+[data-theme="dark"] .iv-rarity--lendario { color: #ffd36b; }
+/* mítico mantém o fundo arco-íris do pokemon-detail.css, com texto escuro */
+[data-theme="dark"] .rarity--mitico,
+[data-theme="dark"] .iv-rarity--mitico,
+[data-theme="dark"] .pokemon-detail__overall-iv { color: var(--on-accent); border-color: transparent; }
 
-.rarity,
-.iv-rarity,
-.pokemon-detail__overall-iv { color: var(--on-accent); border-color: var(--on-accent); }
-
-/* o card do Pokémon fica escuro, só com um leve tom da raridade */
-.poke-card__visual:after { background: rgb(0 0 0 / 35%); }
-.poke-card--raro .poke-card__visual { background: #1c3644; }
-.poke-card--epico .poke-card__visual { background: #2f2445; }
-.poke-card--lendario .poke-card__visual { background: #42341a; }
+[data-theme="dark"] .poke-card__visual { background: var(--paper-deep); }
+[data-theme="dark"] .poke-card__visual:after { background: rgb(0 0 0 / 35%); }
+[data-theme="dark"] .poke-card--raro .poke-card__visual { background: #132634; }
+[data-theme="dark"] .poke-card--epico .poke-card__visual { background: #20192f; }
+[data-theme="dark"] .poke-card--lendario .poke-card__visual { background: #2a2414; }
 
 /* ---------- captura: a pokébola continua vermelha e branca ---------- */
 
-.ball-top,
-.ball-bottom,
-.ball-center { border-color: var(--night); }
-.ball-bottom,
-.ball-center { background: #f1f1e6; }
-.ball-center { box-shadow: inset 0 0 0 5px #cfd2bd; }
+[data-theme="dark"] .capture-stage { background: var(--surface); }
+[data-theme="dark"] .ball-top,
+[data-theme="dark"] .ball-bottom,
+[data-theme="dark"] .ball-center { border-color: #0a0e14; }
+[data-theme="dark"] .ball-bottom,
+[data-theme="dark"] .ball-center { background: #f1f1e6; }
+[data-theme="dark"] .ball-center { box-shadow: inset 0 0 0 5px #cfd2bd; }
 
 /* ---------- detalhe do Pokémon ---------- */
 
-.pokemon-detail__sprite {
+[data-theme="dark"] .pokemon-detail__sprite {
   background:
-    radial-gradient(circle at center, var(--surface) 0 22%, transparent 22.5%),
-    repeating-linear-gradient(0deg, var(--paper-deep) 0 12px, #172031 12px 24px);
+    radial-gradient(ellipse 60% 14% at 50% 78%, rgb(255 255 255 / 7%) 0 70%, transparent 71%),
+    radial-gradient(circle at 50% 45%, #1c2533, var(--paper-deep) 70%);
 }
-.pokemon-detail__sprite::after { background: rgb(0 0 0 / 35%); }
-.pokemon-detail__type,
-.pokemon-detail__level { color: var(--on-accent); border-color: var(--on-accent); }
+[data-theme="dark"] .pokemon-detail__sprite::after { background: rgb(0 0 0 / 35%); }
 
 /* ---------- batalha ---------- */
 
-.battle-arena {
+[data-theme="dark"] .battle-arena {
   background:
-    radial-gradient(ellipse 14% 7% at 86% 42%, rgb(0 0 0 / 35%) 0 98%, transparent 100%),
-    radial-gradient(ellipse 14% 7% at 14% 92%, rgb(0 0 0 / 35%) 0 98%, transparent 100%),
-    repeating-linear-gradient(0deg, var(--paper-deep) 0 12px, #172031 12px 24px);
+    radial-gradient(ellipse 17% 7% at 84% 42%, rgb(255 255 255 / 6%) 0 66%, rgb(255 255 255 / 14%) 67% 70%, transparent 71%),
+    radial-gradient(ellipse 19% 8% at 16% 92%, rgb(255 255 255 / 6%) 0 66%, rgb(255 255 255 / 14%) 67% 70%, transparent 71%),
+    linear-gradient(rgb(255 255 255 / 3%) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgb(255 255 255 / 3%) 1px, transparent 1px) 0 0 / 28px 28px,
+    var(--surface);
 }
-.battle-card { box-shadow: 5px 5px 0 var(--shadow); }
-.battle-hp__label { background: var(--night); }
-.battle-move { box-shadow: 4px 4px 0 var(--shadow); }
-.battle-move:hover { box-shadow: 2px 2px 0 var(--shadow); }
+[data-theme="dark"] .battle-card { background: rgb(13 17 23 / 85%); }
+[data-theme="dark"] .battle-hp { background: var(--paper-deep); }
+[data-theme="dark"] .battle-hp__label { color: var(--ink-soft); }
+[data-theme="dark"] .battle-hp__bar { background: #232c3a; }
+[data-theme="dark"] .battle-hp__fill--high { background: #3ee08f; }
+[data-theme="dark"] .battle-hp__fill--mid { background: #ffc94a; }
+[data-theme="dark"] .battle-hp__fill--low { background: #ff6b5e; }
+[data-theme="dark"] .battle-log { box-shadow: none; border-left: 3px solid var(--yellow); }
+[data-theme="dark"] .battle-move { border-width: 1px 1px 1px 6px; }
+[data-theme="dark"] .battle-move:hover { background: #1c2430; transform: none; }
+[data-theme="dark"] .battle-log__xp,
+[data-theme="dark"] .pokemon-detail__xp-text { color: var(--blue); }
 
 /* ---------- tela de início ---------- */
 
-.title-screen { background-color: var(--night); color: var(--ink); }
-.title-screen__logo { text-shadow: 3px 3px 0 #8f2f2b, 6px 6px 0 #8f2f2b, 9px 9px 0 #000; }
-.title-screen__logo span:last-child { color: var(--on-red); }
-.dialog-box { outline-color: var(--surface); }
-.route__marker { color: var(--on-accent); border-color: var(--on-accent); }
+[data-theme="dark"] .title-screen {
+  background-color: var(--night);
+  color: var(--ink);
+  border-width: 1px;
+  box-shadow: inset 0 -3px 0 var(--yellow);
+}
+[data-theme="dark"] .title-screen__logo { text-shadow: 3px 3px 0 #8f2f2b, 6px 6px 0 #8f2f2b, 9px 9px 0 #000; }
+[data-theme="dark"] .dialog-box { outline-color: transparent; box-shadow: none; border-width: 1px; }

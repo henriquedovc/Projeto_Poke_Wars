@@ -1,3 +1,10 @@
+"""
+Comando: python manage.py popular_pokedex [--quantidade N]
+
+⚠ Quem roda é o usuário, no terminal com o venv ativo (busca dados na PokeAPI pela internet e
+  demora). Comando novo de popular: siga o estilo deste e avise o usuário qual comando rodar.
+É o PRIMEIRO a rodar (os outros precisam das espécies). Pula espécies que já existem; a raridade da espécie é calculada aqui (pokedex/gacha.py) e fica salva no banco.
+"""
 from django.core.management.base import BaseCommand
 from pokedex.models import EspeciePokemon
 from pokedex.pokeapi_client import buscar_pokemon, buscar_especie, extrair_cry, extrair_stat

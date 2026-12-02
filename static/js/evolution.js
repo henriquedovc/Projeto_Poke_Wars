@@ -1,3 +1,4 @@
+/* ⚠ Mudou este arquivo? Troque o valor de asset_v no começo de templates/base.html (senão o navegador usa a versão antiga do cache). */
 /*
  * Momento da evolução (estilo jogos clássicos).
  *

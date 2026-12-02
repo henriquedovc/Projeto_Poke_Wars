@@ -8,6 +8,8 @@ Chance de captura:
     - nunca menos que 1% e nunca mais que 100%
     - pokébola mítica (guaranteed_catch) captura sempre
 """
+# ⚠ Fórmula aprovada no PROJECT_CONTEXT_POKE_WARS.md (7.1): se mudar, atualize o .md.
+#   O bônus de cada pokébola fica no banco (Item.catch_bonus), não aqui.
 MIN_CHANCE = 0.01
 
 

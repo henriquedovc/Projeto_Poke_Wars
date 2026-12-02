@@ -25,6 +25,8 @@ from battles.stats import calculate_stat
 from .models import Evolucao
 from .services import equipar_golpes_iniciais
 
+# ⚠ Regras documentadas no PROJECT_CONTEXT_POKE_WARS.md (changelog "Evolution"): se mudar, atualize o .md.
+#   As evoluções vêm do banco: sem rodar `python manage.py popular_evolucoes`, nada evolui.
 # Nível usado nas evoluções que, nos jogos, não são por nível (pedra, troca, amizade...)
 NIVEL_EVOLUCAO_ALTERNATIVA = 30
 # Se a forma anterior evoluiu no nível X, a próxima evolução alternativa só vem em X + 10

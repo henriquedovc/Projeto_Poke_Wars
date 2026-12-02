@@ -1,3 +1,16 @@
+/*
+ * Script principal do site: tela de carregamento, música/sons, animação de captura
+ * e navegação parcial (troca só cabeçalho, conteúdo e rodapé, sem recarregar a página).
+ *
+ * ⚠ CACHE: ao mudar este arquivo (ou qualquer CSS/JS), troque o valor de asset_v no começo
+ *   de templates/base.html (e o ?v= do home.js em templates/home.html). Sem isso o navegador
+ *   continua usando a versão antiga guardada no cache.
+ * ⚠ Navegação parcial: scripts da página nova não rodam. Outros JS devem usar delegação no
+ *   document ou ouvir o evento 'site:navigated' (disparado no fim de navigatePage).
+ * ⚠ Depende de nomes do HTML: .site-header/.site-main/.site-footer, ids dos <audio> e do
+ *   #sound-toggle (base.html), data-capture*, data-battle* e data-auto-capture* nos templates.
+ *   Renomear lá = mudar aqui também.
+ */
 (function () {
   'use strict';
 
@@ -749,6 +762,14 @@
       const contentType = response.headers.get('content-type') || '';
       if (!contentType.includes('text/html')) throw new Error('Resposta não é uma página HTML');
       const nextDocument = new DOMParser().parseFromString(await response.text(), 'text/html');
+      // CSS/JS mudaram (versão nova no base.html)? A navegação parcial não troca o
+      // <head>, então recarrega a página inteira para pegar os arquivos novos.
+      // (A versão vem da <meta name="asset-version"> = asset_v do base.html.)
+      const assetVersion = (doc) => doc.querySelector('meta[name="asset-version"]')?.content || '';
+      if (assetVersion(nextDocument) !== assetVersion(document)) {
+        window.location.assign(response.url || url);
+        return;
+      }
       const nextHeader = nextDocument.querySelector('.site-header');
       const nextMain = nextDocument.querySelector('.site-main');
       const nextFooter = nextDocument.querySelector('.site-footer');

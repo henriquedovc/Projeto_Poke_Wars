@@ -1,3 +1,4 @@
+/* ⚠ Mudou este arquivo? Troque o valor de asset_v no começo de templates/base.html (senão o navegador usa a versão antiga do cache). */
 /*
  * Tela do pokémon inicial: mostra o nome do escolhido na caixa de confirmação
  * e só libera o botão depois de escolher. Sem JS a tela continua funcionando

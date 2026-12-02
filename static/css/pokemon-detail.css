@@ -1,3 +1,4 @@
+/* ⚠ Mudou este arquivo? Troque o valor de asset_v no começo de templates/base.html (senão o navegador usa a versão antiga do cache). */
 .pokemon-detail__back {
   margin-bottom: 24px;
 }
@@ -15,7 +16,7 @@
   gap: 4px 10px;
   min-width: 132px;
   padding: 7px 9px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--line);
   color: var(--ink);
   text-align: right;
 }
@@ -65,7 +66,7 @@
   place-items: center;
   position: relative;
   overflow: hidden;
-  border-bottom: 4px solid var(--ink);
+  border-bottom: 4px solid var(--line);
   background:
     radial-gradient(circle at center, var(--surface) 0 22%, transparent 22.5%),
     repeating-linear-gradient(0deg, var(--paper-deep) 0 12px, #dce4c8 12px 24px);
@@ -113,7 +114,7 @@
 
 .pokemon-detail__type {
   padding: 3px 9px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--line);
   background: var(--blue);
   font-family: var(--font-pixel);
   font-size: 8px;
@@ -163,7 +164,7 @@
 
 .pokemon-detail__level {
   padding: 8px 10px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--line);
   background: var(--yellow);
   font-family: var(--font-pixel);
   font-size: 9px;
@@ -181,7 +182,7 @@
 .pokemon-detail__legend {
   margin: 14px 0 0;
   padding: 8px 0;
-  border-bottom: 3px solid var(--ink);
+  border-bottom: 3px solid var(--line);
   color: var(--ink-soft);
   font-family: var(--font-pixel);
   font-size: 8px;
@@ -216,7 +217,7 @@
   height: 8px;
   margin: 7px 0 5px;
   overflow: hidden;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--line);
   background: var(--paper-deep);
 }
 
@@ -251,7 +252,7 @@
 .iv-rarity {
   display: inline-block;
   padding: 2px 5px;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--line);
   color: var(--ink);
   font-family: var(--font-pixel);
   font-size: 7px;
@@ -423,7 +424,7 @@
 .pokemon-detail__xp-bar {
   display: block;
   height: 10px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--line);
   background: var(--paper-deep);
 }
 .pokemon-detail__xp-bar span {

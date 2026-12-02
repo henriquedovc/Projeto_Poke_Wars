@@ -1,3 +1,10 @@
+"""
+Comando: python manage.py popular_experiencia [--sobrescrever]
+
+⚠ Quem roda é o usuário, no terminal com o venv ativo (busca dados na PokeAPI pela internet e
+  demora). Comando novo de popular: siga o estilo deste e avise o usuário qual comando rodar.
+Rodar depois do popular_pokedex. Sem ele, battles/experience.py usa uma estimativa de XP base.
+"""
 from django.core.management.base import BaseCommand
 from pokedex.models import EspeciePokemon
 from pokedex.pokeapi_client import buscar_pokemon

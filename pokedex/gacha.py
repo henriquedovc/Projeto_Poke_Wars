@@ -3,6 +3,10 @@ import random
 IV_MINIMO = 0
 IV_MAXIMO = 31  # mesmo valor máximo usado nos jogos oficiais
 
+# ⚠ Faixas documentadas no PROJECT_CONTEXT_POKE_WARS.md (seção 4.1): se mudar, atualize o .md.
+#   A raridade de IV é calculada na hora (vale logo). Já a raridade da ESPÉCIE
+#   (calcular_raridade_especie, mais abaixo) fica salva no banco pelo popular_pokedex: mudar
+#   aquela função não altera as espécies já importadas.
 # Faixas de raridade por status (IV), da mais alta pra mais baixa.
 # A primeira faixa cuja porcentagem "bater" é usada.
 FAIXAS_RARIDADE_IV = [

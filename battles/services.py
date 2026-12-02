@@ -36,6 +36,7 @@ from .combatant import combatant_from_captured, combatant_from_species
 from .experience import battle_xp, grant_experience, xp_for_level
 from .models import Battle, BattleAction, BattleParticipant
 
+# ⚠ Mesma lista em shop/lures.py e pokedex/starter.py (nomes dos campos de IV): mude nos três.
 IV_KEYS = ('iv_hp', 'iv_ataque', 'iv_defesa',
            'iv_ataque_especial', 'iv_defesa_especial', 'iv_velocidade')
 

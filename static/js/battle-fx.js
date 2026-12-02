@@ -1,3 +1,4 @@
+/* ⚠ Mudou este arquivo? Troque o valor de asset_v no começo de templates/base.html (senão o navegador usa a versão antiga do cache). */
 /*
  * Efeitos de ataque da tela de batalha: animação e som de cada tipo de golpe.
  *

@@ -30,6 +30,7 @@ SECRET_KEY = os.getenv('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'False') == 'True'
 
+# ⚠ Deploy: precisa colocar o domínio aqui (vazio só funciona com DEBUG=True no PC).
 ALLOWED_HOSTS = []
 
 
@@ -131,6 +132,8 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+# ⚠ Deploy: falta STATIC_ROOT para o collectstatic (ver PROJECT_CONTEXT seção 6).
+# ⚠ Cache do navegador: ao mudar CSS/JS em static/, troque asset_v em templates/base.html.
 
 
 # Email

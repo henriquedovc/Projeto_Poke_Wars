@@ -32,8 +32,12 @@ from pokedex.models import EspeciePokemon
 from .economy import ShopError, give_item
 from .models import InventoryItem, Item, PlayerLure
 
+# ⚠ Valores aprovados no PROJECT_CONTEXT_POKE_WARS.md (7.1 e changelog da fase 5): se mudar, atualize o .md.
+# ⚠ Os usos de cada pokelure ficam no banco (Item.lure_uses, migração shop/0002), não aqui.
 LURE_COOLDOWN_MINUTES = 10
 
+# ⚠ A posição na lista (comum = 0 ... mítico = 5) é o expoente do SPECIES_BOOST: depende da
+#   ordem de EspeciePokemon.RARIDADE_CHOICES.
 RARITY_ORDER = [key for key, _ in EspeciePokemon.RARIDADE_CHOICES]   # comum ... mitico
 
 SPECIES_BOOST = {
@@ -54,6 +58,8 @@ IV_ROLLS = {
     'mitico': 12,
 }
 
+# ⚠ Nomes dos campos de IV do PokemonCapturado. Esta lista se repete em battles/services.py e
+#   pokedex/starter.py: se renomear um campo, mude nos três.
 IV_KEYS = ('iv_hp', 'iv_ataque', 'iv_defesa',
            'iv_ataque_especial', 'iv_defesa_especial', 'iv_velocidade')
 

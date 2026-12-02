@@ -1,27 +1,52 @@
 {% load static %}
+{% comment %}
+  asset_v: versão dos CSS/JS. Troque o valor sempre que mudar um CSS ou JS, para o
+  navegador baixar os arquivos novos em vez de usar os antigos do cache. A navegação
+  parcial (site.js) compara essa versão e recarrega a página inteira quando ela muda.
+  ⚠ Ao trocar: troque também o ?v= do home.js em templates/home.html (está escrito à mão lá).
+  ⚠ CSS/JS novo: adicione aqui com ?v= + asset_v no fim, igual aos outros.
+  ⚠ Navegação parcial (site.js): ao clicar num link, só .site-header, .site-main e .site-footer
+    são trocados. <head> e os blocos extra_head / extra_scripts da página nova NÃO
+    rodam. Por isso os JS ficam todos aqui no base.html e reagem ao evento 'site:navigated'.
+    Não renomeie essas três classes nem os ids dos <audio> (o site.js procura por eles).
+{% endcomment %}
+{% with asset_v="2026-12-02-visual-a" %}
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b101b">
+  <meta name="theme-color" content="#1f5f6e">
+  <meta name="asset-version" content="{{ asset_v }}">
   <title>{% block titulo %}Pokemon Battle{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
-  <link rel="stylesheet" href="{% static 'css/collection-filters.css' %}">
-  <link rel="stylesheet" href="{% static 'css/capture-effects.css' %}?v=rarity-grid-3">
-  <link rel="stylesheet" href="{% static 'css/pokemon-detail.css' %}">
-  <link rel="stylesheet" href="{% static 'css/battle.css' %}">
-  <link rel="stylesheet" href="{% static 'css/evolution.css' %}">
-  <link rel="stylesheet" href="{% static 'css/home.css' %}">
-  <link rel="stylesheet" href="{% static 'css/shop.css' %}">
-  <link rel="stylesheet" href="{% static 'css/starter.css' %}">
-  <link rel="stylesheet" href="{% static 'css/team.css' %}">
-  <link rel="stylesheet" href="{% static 'css/auto-battle.css' %}">
-  {# Tema escuro: precisa ser o último CSS, porque sobrescreve as cores dos outros #}
-  <link rel="stylesheet" href="{% static 'css/theme-dark.css' %}">
+  {# Press Start 2P só no logo; Pixelify Sans e Atkinson Hyperlegible vêm do theme-retro.css #}
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <script>
+    // Modo escuro salvo pelo botão do cabeçalho (static/js/theme.js). Roda antes do CSS para não piscar.
+    // ⚠ A chave 'pokemon-battle-theme' e as cores #10151d / #1f5f6e se repetem no theme.js: mude nos dois.
+    try {
+      if (localStorage.getItem('pokemon-battle-theme') === 'dark') {
+        document.documentElement.dataset.theme = 'dark';
+        document.querySelector('meta[name="theme-color"]').content = '#10151d';
+      }
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% static 'css/collection-filters.css' %}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% static 'css/capture-effects.css' %}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% static 'css/pokemon-detail.css' %}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% static 'css/battle.css' %}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% static 'css/evolution.css' %}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% static 'css/home.css' %}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% static 'css/shop.css' %}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% static 'css/starter.css' %}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% static 'css/team.css' %}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% static 'css/auto-battle.css' %}?v={{ asset_v }}">
+  {# Visual Retrô GBA (padrão) e modo escuro: precisam ser os últimos CSS, porque sobrescrevem os outros #}
+  <link rel="stylesheet" href="{% static 'css/theme-retro.css' %}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% static 'css/theme-dark.css' %}?v={{ asset_v }}">
   <script>
     try {
       const introKey = 'pokemon-battle-intro-seen';
@@ -86,6 +111,10 @@
           <a class="pixel-btn pixel-btn--secondary" href="{% url 'login' %}">Entrar</a>
           <a class="pixel-btn" href="{% url 'register' %}">Criar conta</a>
         {% endif %}
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Mudar para o modo escuro" aria-pressed="false" title="Mudar para o modo escuro">
+          <svg class="theme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 15.3A8.5 8.5 0 0 1 8.7 4a8.5 8.5 0 1 0 11.3 11.3z"/></svg>
+          <svg class="theme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/></svg>
+        </button>
         <button id="sound-toggle" class="sound-toggle" type="button" aria-label="Ativar música e efeitos sonoros" aria-pressed="false" title="Ativar som">♪̸</button>
       </div>
     </nav>
@@ -95,10 +124,13 @@
     {% block conteudo %}{% endblock %}
   </main>
   <footer class="site-footer">POKEMON BATTLE <span>✦</span> SUA JORNADA COMEÇA AQUI</footer>
-  <script defer src="{% static 'js/battle-fx.js' %}"></script>
-  <script defer src="{% static 'js/site.js' %}"></script>
-  <script defer src="{% static 'js/evolution.js' %}"></script>
-  <script defer src="{% static 'js/starter.js' %}"></script>
+  <script defer src="{% static 'js/theme.js' %}?v={{ asset_v }}"></script>
+  <script defer src="{% static 'js/battle-fx.js' %}?v={{ asset_v }}"></script>
+  <script defer src="{% static 'js/site.js' %}?v={{ asset_v }}"></script>
+  <script defer src="{% static 'js/evolution.js' %}?v={{ asset_v }}"></script>
+  <script defer src="{% static 'js/starter.js' %}?v={{ asset_v }}"></script>
+  {# ⚠ extra_scripts só roda quando a página é aberta direto (F5/URL), não na navegação parcial do site.js #}
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>
+{% endwith %}

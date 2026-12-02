@@ -1,10 +1,11 @@
+/* ⚠ Mudou este arquivo? Troque o valor de asset_v no começo de templates/base.html (senão o navegador usa a versão antiga do cache). */
 /* Auto-batalha (fase 6): página de regras, resumo da rodada e botão AUTO da batalha.
    Cores dos tokens de styles.css / theme-dark.css. */
 
 .battle-actions { flex-wrap: wrap; gap: 14px; align-items: center; }
 
 .auto-link { font-size: 21px; color: var(--ink-soft); text-decoration: underline; }
-.auto-link:hover { color: var(--yellow); }
+.auto-link:hover { color: var(--gold-text); }
 
 .auto-section-title { font-family: var(--font-pixel); font-size: 13px; line-height: 1.7; margin: 0 0 14px; }
 .auto-notice { padding: 14px 18px; font-size: 22px; margin: 0 0 24px; }
@@ -32,7 +33,7 @@
   gap: 2px;
   padding: 6px;
   background: var(--paper-deep);
-  border: 3px solid var(--ink);
+  border: 3px solid var(--line);
   font-size: 18px;
   text-align: center;
   overflow-wrap: anywhere;
@@ -49,7 +50,7 @@
   width: 110px;
   min-height: 44px;
   padding: 6px 10px;
-  border: 3px solid var(--ink);
+  border: 3px solid var(--line);
   background: var(--paper-deep);
   color: var(--ink);
   font: inherit;
@@ -66,12 +67,12 @@
 .auto-table td { padding: 8px 10px; border-bottom: 2px dashed var(--ink-soft); text-align: center; }
 .auto-table thead th { font-family: var(--font-pixel); font-size: 8px; line-height: 1.8; color: var(--ink-soft); }
 .auto-table tbody th { text-align: left; }
-.auto-table input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--yellow); }
+.auto-table input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--gold-text); }
 .auto-table select {
   min-height: 40px;
   max-width: 100%;
   padding: 4px 6px;
-  border: 3px solid var(--ink);
+  border: 3px solid var(--line);
   background: var(--paper-deep);
   color: var(--ink);
   font: inherit;
@@ -93,7 +94,7 @@
   gap: 14px;
 }
 .auto-totals li { display: grid; gap: 4px; padding: 14px; text-align: center; }
-.auto-totals strong { font-family: var(--font-pixel); font-size: 18px; color: var(--yellow); }
+.auto-totals strong { font-family: var(--font-pixel); font-size: 18px; color: var(--gold-text); }
 .auto-totals span { font-size: 19px; color: var(--ink-soft); }
 
 .auto-stopped {
@@ -103,7 +104,7 @@
   gap: 16px;
   padding: 14px 18px;
   margin-bottom: 26px;
-  border-color: var(--yellow);
+  border-color: var(--gold-text);
 }
 .auto-stopped img { width: 96px; height: 96px; object-fit: contain; image-rendering: pixelated; }
 .auto-stopped__title { font-family: var(--font-pixel); font-size: 12px; line-height: 1.7; margin: 0; }
@@ -119,7 +120,7 @@
   border-left-width: 10px;
 }
 .auto-result--won { border-left-color: var(--green); }
-.auto-result--captured { border-left-color: var(--yellow); }
+.auto-result--captured { border-left-color: var(--gold-text); }
 .auto-result--lost { border-left-color: var(--red); }
 .auto-result--stopped,
 .auto-result--fled { border-left-color: var(--blue); }
@@ -129,12 +130,12 @@
 .auto-result__title span { color: var(--ink-soft); }
 .auto-result__tags,
 .auto-result__line { margin: 0; font-size: 19px; color: var(--ink-soft); }
-.auto-result__note { color: var(--yellow); }
+.auto-result__note { color: var(--gold-text); }
 .auto-result__lure { font-size: 17px; }
 .auto-result__outcome { display: grid; justify-items: end; gap: 6px; }
-.auto-outcome { font-family: var(--font-pixel); font-size: 8px; line-height: 1.8; padding: 4px 8px; border: 2px solid var(--ink); white-space: nowrap; }
+.auto-outcome { font-family: var(--font-pixel); font-size: 8px; line-height: 1.8; padding: 4px 8px; border: 2px solid var(--line); white-space: nowrap; }
 .auto-outcome--won { color: var(--green); }
-.auto-outcome--captured { color: var(--yellow); }
+.auto-outcome--captured { color: var(--gold-text); }
 .auto-outcome--lost { color: var(--red); }
 .auto-outcome--stopped,
 .auto-outcome--fled { color: var(--blue); }

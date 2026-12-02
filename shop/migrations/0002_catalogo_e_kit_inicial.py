@@ -7,6 +7,8 @@ from decimal import Decimal
 
 from django.db import migrations
 
+# ⚠ Migração já aplicada: mudar os valores abaixo NÃO muda o banco de quem já rodou o migrate.
+#   Para mudar preço/bônus/usos, use o admin (/admin/) ou crie uma migração de dados nova.
 RARIDADES = ['comum', 'incomum', 'raro', 'epico', 'lendario', 'mitico']
 NOMES = ['Comum', 'Incomum', 'Rara', 'Épica', 'Lendária', 'Mítica']
 

@@ -23,6 +23,7 @@ from shop.economy import ShopError, spend_coins
 
 from .models import PokemonCapturado
 
+# ⚠ Valores aprovados no PROJECT_CONTEXT_POKE_WARS.md (7.1 e fase 4): se mudar, atualize o .md.
 TEAM_SIZE = 6
 FREE_HEAL_MINUTES = 10
 HEAL_BASE_COST = 20

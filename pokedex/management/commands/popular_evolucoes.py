@@ -1,3 +1,10 @@
+"""
+Comando: python manage.py popular_evolucoes
+
+⚠ Quem roda é o usuário, no terminal com o venv ativo (busca dados na PokeAPI pela internet e
+  demora). Comando novo de popular: siga o estilo deste e avise o usuário qual comando rodar.
+Rodar depois do popular_pokedex. Sem ele, nenhum pokémon evolui.
+"""
 from django.core.management.base import BaseCommand
 from pokedex.models import EspeciePokemon, Evolucao
 from pokedex.pokeapi_client import buscar_cadeia_evolucao, extrair_evolucoes, listar_cadeias_evolucao

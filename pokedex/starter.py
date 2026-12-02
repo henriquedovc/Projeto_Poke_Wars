@@ -20,6 +20,7 @@ from .models import EspeciePokemon, PokemonCapturado
 from .services import equipar_golpes_iniciais
 from .team import add_to_team
 
+# ⚠ Valores aprovados no PROJECT_CONTEXT_POKE_WARS.md (fase 2 no changelog): se mudar, atualize o .md.
 STARTER_LEVEL = 5
 STARTER_IV_RANGE = (21, 31)
 
@@ -37,6 +38,7 @@ STARTER_REGIONS = [
 ]
 STARTER_IDS = {pokeapi_id for _, _, ids in STARTER_REGIONS for pokeapi_id in ids}
 
+# ⚠ Mesma lista em shop/lures.py e battles/services.py (nomes dos campos de IV): mude nos três.
 IV_KEYS = ('iv_hp', 'iv_ataque', 'iv_defesa',
            'iv_ataque_especial', 'iv_defesa_especial', 'iv_velocidade')
 

@@ -1,0 +1,262 @@
+/* ⚠ Mudou este arquivo? Troque o valor de asset_v no começo de templates/base.html (senão o navegador usa a versão antiga do cache). */
+/*
+ * Visual "Retrô GBA refinado" (padrão do site, modo claro).
+ *
+ * Carregado depois dos CSS de cada tela e antes do theme-dark.css.
+ * As cores vêm dos tokens (:root) de styles.css; o modo escuro (theme-dark.css)
+ * só troca os tokens e ajusta alguns detalhes.
+ *
+ * Fontes: o CSS antigo foi escrito para Press Start 2P (muito larga) e VT323
+ * (muito pequena). Em vez de reescrever os ~120 font-size, as fontes novas são
+ * declaradas aqui com "size-adjust": Pixelify Sans sai ~45% maior e Atkinson
+ * Hyperlegible ~30% menor, então os tamanhos antigos continuam fazendo sentido.
+ * Press Start 2P ficou só no logo (--font-logo).
+ */
+
+/* ---------- fontes ---------- */
+
+@font-face {
+  font-family: 'PW Pixel';
+  font-style: normal;
+  font-weight: 600 700; /* fonte variável: texto normal sai com peso 600 */
+  font-display: swap;
+  size-adjust: 145%;
+  src: url(https://fonts.gstatic.com/s/pixelifysans/v3/CHylV-3HFUT7aC4iv1TxGDR9Jn0Eiw.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'PW Pixel';
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+  size-adjust: 145%;
+  src: url(https://fonts.gstatic.com/s/pixelifysans/v3/CHylV-3HFUT7aC4iv1TxGDR9JnMEi1lR.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'PW Body';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 70%;
+  src: url(https://fonts.gstatic.com/s/atkinsonhyperlegible/v12/9Bt23C1KxNDXMspQ1lPyU89-1h6ONRlW45G04pIo.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'PW Body';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 70%;
+  src: url(https://fonts.gstatic.com/s/atkinsonhyperlegible/v12/9Bt23C1KxNDXMspQ1lPyU89-1h6ONRlW45G07JIoSwQ.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'PW Body';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  size-adjust: 70%;
+  src: url(https://fonts.gstatic.com/s/atkinsonhyperlegible/v12/9Bt73C1KxNDXMspQ1lPyU89-1h6ONRlW45G8Wbc9dCWP.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'PW Body';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  size-adjust: 70%;
+  src: url(https://fonts.gstatic.com/s/atkinsonhyperlegible/v12/9Bt73C1KxNDXMspQ1lPyU89-1h6ONRlW45G8Wbc9eiWPVFw.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ---------- página ---------- */
+
+body {
+  background-image:
+    linear-gradient(transparent 95%, rgb(45 58 72 / 4%) 95%),
+    linear-gradient(90deg, transparent 95%, rgb(45 58 72 / 4%) 95%);
+  line-height: 1.35;
+}
+
+/* ---------- cabeçalho ---------- */
+
+.site-header { background: var(--night); color: #f3f7ef; border-bottom: 4px solid var(--yellow); }
+.nav-inner { min-height: 76px; }
+.brand { font-family: var(--font-logo); font-size: 13px; }
+.brand-mark { border-color: #f3f7ef; background: linear-gradient(var(--red) 0 45%, #22303c 45% 56%, #f3f7ef 56%); }
+.brand-mark:after { background: #f3f7ef; border-color: #22303c; }
+.nav-links { gap: 6px 20px; }
+.nav-links a {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 23px;
+  line-height: 1.4;
+  color: #d6e7e8;
+  padding: 2px 0;
+  border-bottom: 3px solid transparent;
+}
+.nav-links a:hover { color: #fff; }
+.nav-links a[aria-current=page] { color: #fff; border-bottom-color: var(--yellow); }
+.nav-user { color: #f3f7ef; font-size: 22px; }
+.nav-coins {
+  color: var(--on-accent);
+  background: var(--yellow);
+  font-weight: 700;
+  font-size: 22px;
+  padding: 2px 10px;
+  border-radius: 4px;
+  box-shadow: inset 0 -3px 0 #c99a1c;
+}
+.sound-toggle,
+.theme-toggle {
+  width: 42px;
+  height: 42px;
+  border: 2px solid #f3f7ef;
+  border-radius: 6px;
+  background: transparent;
+  color: #f3f7ef;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  line-height: 1;
+}
+.sound-toggle:hover,
+.theme-toggle:hover { background: rgb(255 255 255 / 14%); }
+.theme-toggle svg { width: 20px; height: 20px; }
+.theme-toggle .theme-toggle__sun { display: none; }
+.theme-toggle .theme-toggle__moon { display: block; }
+.site-header .pixel-btn--secondary { box-shadow: inset 0 -3px 0 #c99a1c; border-color: #22303c; }
+
+/* ---------- painéis, títulos, botões ---------- */
+
+.pixel-panel {
+  border: 3px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 2px var(--frame), 4px 4px 0 var(--shadow);
+}
+.page-title { font-size: clamp(20px, 2.6vw, 30px); line-height: 1.3; }
+.page-subtitle { font-size: 25px; line-height: 1.35; }
+.eyebrow { letter-spacing: .04em; }
+.count-chip { border-radius: 4px; color: var(--on-accent); }
+
+.pixel-btn {
+  border-radius: 6px;
+  color: var(--on-red);
+  box-shadow: 3px 3px 0 var(--btn-shadow);
+  font-size: 11px;
+}
+.pixel-btn:hover { box-shadow: 1px 1px 0 var(--btn-shadow); transform: translate(2px, 2px); }
+.pixel-btn--secondary,
+.pixel-btn--blue { color: var(--on-accent); }
+.pixel-btn--secondary:hover { background: #ffe08a; }
+.pixel-btn--blue:hover { background: #8cc6dc; }
+
+.field input,
+.field select,
+select,
+textarea { border-radius: 6px; }
+.field input { background: #fff; }
+
+.errorlist li,
+.message-list li { border-radius: 0 6px 6px 0; background: #fde4dc; }
+
+/* ---------- raridade e cards da coleção ---------- */
+
+.rarity,
+.iv-rarity,
+.pokemon-detail__overall-iv { border-radius: 4px; color: var(--on-accent); border-color: var(--on-accent); }
+
+.poke-card {
+  border: 3px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+.poke-card:hover { box-shadow: 4px 8px 0 var(--shadow); }
+.poke-card__visual {
+  border-bottom: 3px solid var(--line);
+  background: repeating-linear-gradient(0deg, #eef3e2 0 8px, #e5ecd6 8px 16px);
+}
+.poke-card--raro .poke-card__visual { background: repeating-linear-gradient(0deg, #def0f6 0 8px, #d2eaf2 8px 16px); }
+.poke-card--epico .poke-card__visual { background: repeating-linear-gradient(0deg, #f1e7f7 0 8px, #e9dcf2 8px 16px); }
+.poke-card--lendario .poke-card__visual { background: repeating-linear-gradient(0deg, #fff3d0 0 8px, #fdebbb 8px 16px); }
+.poke-card__name { font-size: 12px; }
+
+/* ---------- captura ---------- */
+
+.capture-stage { border-radius: var(--radius); }
+
+/* ---------- detalhe do Pokémon ---------- */
+
+.pokemon-detail__sprite {
+  background:
+    radial-gradient(ellipse 60% 14% at 50% 78%, #6db54e 0 55%, #4d8e37 56% 70%, transparent 71%),
+    linear-gradient(#9fd8f2 0%, var(--sky) 55%, #e3f4c8 56%, #cfe9a6 100%);
+}
+.pokemon-detail__type,
+.pokemon-detail__level { border-radius: 4px; color: var(--on-accent); border-color: var(--on-accent); }
+
+/* ---------- batalha: arena com céu e grama ---------- */
+
+.battle-arena {
+  border-radius: var(--radius);
+  background:
+    radial-gradient(ellipse 17% 7% at 84% 42%, #6db54e 0 55%, #4d8e37 56% 70%, transparent 71%),
+    radial-gradient(ellipse 19% 8% at 16% 92%, #6db54e 0 55%, #4d8e37 56% 70%, transparent 71%),
+    linear-gradient(#9fd8f2 0%, var(--sky) 40%, #e3f4c8 41%, #cfe9a6 100%);
+}
+.battle-card {
+  border: 3px solid var(--line);
+  border-radius: 8px 8px 8px 0;
+  box-shadow: inset 0 0 0 2px var(--frame), 3px 3px 0 var(--shadow);
+}
+.battle-side--mine .battle-card { border-radius: 8px 8px 0 8px; }
+.battle-card__title { font-size: 12px; }
+.battle-hp {
+  background: #3b4652;
+  border-radius: 6px;
+  padding: 3px 5px;
+}
+.battle-hp__label { background: transparent; color: var(--yellow); padding: 0 2px; }
+.battle-hp__bar { height: 9px; border: 0; border-radius: 4px; background: #58636e; overflow: hidden; }
+.battle-hp__fill { border-radius: 4px; }
+.battle-hp__fill--high { background: linear-gradient(#78e078 0 50%, #58c058 50%); }
+.battle-hp__fill--mid { background: linear-gradient(#f8e048 0 50%, #d8b828 50%); }
+.battle-hp__fill--low { background: linear-gradient(#f88070 0 50%, #e05848 50%); }
+.battle-hp__numbers { font-family: var(--font-pixel); font-size: 11px; line-height: 1.8; }
+
+.battle-log {
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 3px #e4a72c, 4px 4px 0 var(--shadow);
+}
+.battle-move {
+  /* só a espessura: a cor da borda esquerda é a do tipo (battle.css) */
+  border-width: 3px 3px 3px 12px;
+  border-radius: var(--radius);
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+.battle-move:hover { background: #fff6d6; box-shadow: 1px 1px 0 var(--shadow); }
+.battle-move__pp { font-size: 8px !important; }
+.battle-ball { border-radius: var(--radius); box-shadow: 3px 3px 0 var(--shadow); }
+.battle-log__xp,
+.pokemon-detail__xp-text { color: #2a7392; }
+.status-chip,
+.stage-chip { border-radius: 4px; }
+
+/* ---------- tela de início ---------- */
+
+.title-screen {
+  background-color: var(--night);
+  color: #f3f7ef;
+  border-radius: var(--radius);
+  box-shadow: 4px 4px 0 var(--shadow), inset 0 -6px 0 var(--yellow);
+}
+.title-screen__logo { font-family: var(--font-logo); text-shadow: 3px 3px 0 #8f2f2b, 6px 6px 0 #8f2f2b, 9px 9px 0 #102f37; }
+.title-screen__logo span:last-child { color: #fffdf5; }
+.dialog-box { border-radius: var(--radius); outline-color: var(--frame); box-shadow: 0 0 0 4px #e4a72c; }
+.route__marker { color: var(--on-accent); border-color: var(--on-accent); }
+
+/* ---------- preloader ---------- */
+
+.preloader__label,
+.preloader__bottom { font-family: var(--font-logo); }

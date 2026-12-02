@@ -1,3 +1,5 @@
+// ⚠ Mudou este arquivo? Troque o ?v= dele em templates/home.html e o asset_v em templates/base.html (cache).
+// ⚠ Só roda quando a home é aberta direto (F5/URL); pela navegação parcial do site.js o texto aparece inteiro, sem animação.
 // Tela de início: "digita" o texto da caixa de diálogo letra por letra.
 // O texto completo continua no HTML (sem JS ele aparece inteiro). Cada letra vira
 // um <span> escondido com visibility, então a quebra de linha já é a final e nada

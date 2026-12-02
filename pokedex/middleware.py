@@ -7,6 +7,8 @@ Continuam abertas: início, Pokédex, login/logout/cadastro, admin e a própria 
 from django.shortcuts import redirect
 
 # Módulos das views "de jogo"
+# ⚠ App novo com páginas de jogo? Adicione o módulo de views dele aqui, senão quem ainda não
+#   escolheu o inicial consegue abrir essas páginas.
 GAMEPLAY_VIEW_MODULES = ('pokedex.views', 'battles.views', 'shop.views')
 # Views desses módulos que não precisam do inicial
 OPEN_VIEWS = {'pokedex_list', 'choose_starter_view'}

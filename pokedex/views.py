@@ -26,6 +26,9 @@ from .team import (FREE_HEAL_MINUTES, HEAL_BASE_COST, HEAL_COST_PER_LEVEL, TEAM_
                    remove_from_team, team)
 
 
+# ⚠ O cooldown fica no cache do Django. O cache padrão (memória local) não é compartilhado entre
+#   processos: em produção com vários workers, use cache em banco ou Redis (PROJECT_CONTEXT seção 6).
+# ⚠ Valor (8 s) documentado no PROJECT_CONTEXT_POKE_WARS.md (4.2 e 7.1): se mudar, atualize o .md.
 CAPTURE_COOLDOWN_SECONDS = 8
 TEAM_CANDIDATES = 24   # pokémon fora da equipe mostrados na página da equipe (os de maior nível)
 

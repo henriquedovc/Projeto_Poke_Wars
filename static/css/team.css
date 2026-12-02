@@ -1,3 +1,4 @@
+/* ⚠ Mudou este arquivo? Troque o valor de asset_v no começo de templates/base.html (senão o navegador usa a versão antiga do cache). */
 /* Equipe, Centro Pokémon e a fileira da equipe na batalha (fase 4). Cores dos tokens de styles.css / theme-dark.css. */
 
 /* ---------- lista da equipe / Centro Pokémon ---------- */
@@ -25,14 +26,14 @@
   display: grid;
   place-items: center;
   background: var(--yellow);
-  color: #203149;
-  border: 3px solid var(--ink);
+  color: var(--on-accent);
+  border: 3px solid var(--line);
 }
 .team-slot__sprite { width: 72px; height: 72px; display: grid; place-items: center; }
 .team-slot__sprite img { width: 72px; height: 72px; object-fit: contain; image-rendering: pixelated; }
 .team-slot__body { display: grid; gap: 4px; min-width: 0; }
 .team-slot__name { font-family: var(--font-pixel); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
-.team-slot__name:hover { color: var(--yellow); }
+.team-slot__name:hover { color: var(--gold-text); }
 .team-slot__meta { font-size: 21px; color: var(--ink-soft); }
 .team-slot__actions { display: flex; gap: 8px; }
 .team-slot--empty {
@@ -54,13 +55,13 @@
 .team-btn {
   width: 44px;
   height: 44px;
-  border: 3px solid var(--ink);
+  border: 3px solid var(--line);
   background: var(--surface);
   color: var(--ink);
   font-size: 18px;
   box-shadow: 3px 3px 0 var(--shadow);
 }
-.team-btn:hover:not(:disabled) { background: var(--yellow); color: #203149; }
+.team-btn:hover:not(:disabled) { background: var(--yellow); color: var(--on-accent); }
 .team-btn:disabled { opacity: .35; cursor: default; }
 .team-btn--remove:hover:not(:disabled) { background: var(--red); color: #fff; }
 
@@ -68,7 +69,7 @@
 .team-hint { font-size: 21px; color: var(--ink-soft); margin: 14px 0 0; }
 .team-hint a { text-decoration: underline; }
 
-.center-cost { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; color: var(--yellow); }
+.center-cost { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; color: var(--gold-text); }
 .pixel-btn--secondary .center-cost { color: inherit; }
 
 /* ---------- fora da equipe ---------- */
@@ -93,9 +94,9 @@
   font-size: 8px;
   line-height: 1.6;
   padding: 3px 8px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--line);
   background: var(--yellow);
-  color: #203149;
+  color: var(--on-accent);
 }
 .team-badge--fainted { background: var(--red); color: #fff; }
 .poke-card__badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
@@ -107,12 +108,12 @@
   align-items: center;
   gap: 6px;
   padding: 4px 10px 4px 4px;
-  border: 3px solid var(--ink);
+  border: 3px solid var(--line);
   background: var(--surface);
   font-size: 19px;
 }
 .battle-bench__member img { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
-.battle-bench__member--em-campo { border-color: var(--yellow); }
+.battle-bench__member--em-campo { border-color: var(--gold-text); }
 .battle-bench__member--desmaiado img,
 .battle-bench__member--ja-lutou img { filter: grayscale(1); opacity: .5; }
 .battle-bench__state { color: var(--ink-soft); }

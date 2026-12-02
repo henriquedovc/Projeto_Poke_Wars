@@ -17,6 +17,11 @@ from jogadores.models import PerfilJogador
 
 from .models import InventoryItem, Item
 
+# ⚠ Valores aprovados no PROJECT_CONTEXT_POKE_WARS.md (seção 7.1): se mudar aqui, atualize o .md.
+# ⚠ O kit inicial também está escrito na migração shop/0002 (KIT_MOEDAS/KIT_POKEBOLAS), que deu o kit
+#   a quem já tinha conta. Mudar aqui só vale para jogadores NOVOS.
+# ⚠ Preço, bônus de captura e usos da pokelure NÃO ficam aqui: estão no banco (model Item, criados
+#   pela migração shop/0002). Para mudar, use o admin ou crie uma migração de dados nova.
 STARTING_COINS = 200
 STARTING_BALLS = 10          # pokébolas comuns
 GACHA_COST = 100
