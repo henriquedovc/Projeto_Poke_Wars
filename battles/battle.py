@@ -10,7 +10,8 @@ Peças deste arquivo:
 - simulate_battle:   batalha automática até alguém desmaiar (base da "auto batalha")
 
 Os detalhes de cada golpe (dano, PP, efeitos) ficam em damage.py.
-Ainda NÃO existe: troca de pokemon, captura com pokébola, confusão e outros
+A captura com pokébola fica em capture.py + services.throw_ball.
+Ainda NÃO existe: troca de pokemon, confusão e outros
 efeitos "voláteis" (Leech Seed, Protect, golpes de 2 turnos...).
 """
 import random
@@ -152,6 +153,8 @@ def _event(kind, attacker, target, player, wild, hp_before, **extra):
 def run_turn(player, player_move, wild, wild_move, rng=random):
     """
     Executa um turno. Quem desmaia antes de agir perde a vez.
+    player_move=None: o jogador gastou o turno com outra coisa (ex.: jogou uma pokébola),
+    então só o selvagem ataca.
     Devolve a lista de eventos (um dicionário por ação), útil para a tela.
     """
     for combatant in (player, wild):
@@ -159,8 +162,13 @@ def run_turn(player, player_move, wild, wild_move, rng=random):
         combatant.damage_taken_category = ''
         combatant.flinched = False
 
+    if player_move is None:
+        order = [(wild, wild_move, player)]
+    else:
+        order = turn_order(player, player_move, wild, wild_move, rng)
+
     events = []
-    for attacker, move, target in turn_order(player, player_move, wild, wild_move, rng):
+    for attacker, move, target in order:
         if attacker.is_fainted or target.is_fainted:
             continue
         hp_before = [player.current_hp, wild.current_hp]

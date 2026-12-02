@@ -5,11 +5,15 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from pokedex.gacha import calcular_raridade_geral
 from pokedex.models import EspeciePokemon, Move, PokemonCapturado
+from shop.models import InventoryItem, Item
 
+from .capture import catch_chance, chance_label
 from .damage import SELF_TARGETS
 from .models import Battle
-from .services import BattleError, choose_move, flee, start_wild_battle, to_combatant
+from .services import (IV_KEYS, BattleError, choose_move, flee, start_wild_battle, throw_ball,
+                       to_combatant)
 from .variable_power import is_special_damage_move
 
 # O selvagem aparece num nível parecido com o do seu pokemon: de 2 abaixo até 1 acima.
@@ -34,7 +38,8 @@ def battle_home(request):
     battle = _active_battle(request.user.perfiljogador)
     if battle:
         return redirect('battle_detail', battle_id=battle.pk)
-    messages.info(request, "Escolha um pokémon do seu time e clique em BATALHAR para encontrar um selvagem.")
+    messages.info(request, "Escolha um pokémon do seu time e clique em BATALHAR para encontrar "
+                           "um selvagem. Na batalha, dá para jogar pokébolas e capturá-lo.")
     return redirect('my_pokemons')
 
 
@@ -94,8 +99,24 @@ def battle_detail(request, battle_id):
     last_actions = list(battle.actions.filter(turn=last_turn)
                         .select_related('attacker__species', 'attacker__captured_pokemon', 'move'))
 
+    # Pokébolas do inventário, com a chance de captura de cada uma agora
+    balls = []
+    if battle.status == 'active' and battle.mode == 'wild':
+        owned = (InventoryItem.objects
+                 .filter(player=request.user.perfiljogador, item__kind=Item.KIND_POKEBALL, quantity__gt=0)
+                 .select_related('item').order_by('item__price'))
+        for entry in owned:
+            chance = catch_chance(opponent.species.capture_rate, entry.item,
+                                  opponent.current_hp, opponent_combatant.max_hp)
+            balls.append({'item': entry.item, 'quantity': entry.quantity, 'chance': chance_label(chance)})
+
+    wild_iv_rarity = calcular_raridade_geral({key: opponent.ivs.get(key, 0) for key in IV_KEYS})
+
     return render(request, 'battles/battle_detail.html', {
         'battle': battle,
+        'balls': balls,
+        'wild_iv_rarity': wild_iv_rarity,
+        'wild_iv_rarity_label': dict(EspeciePokemon.RARIDADE_CHOICES)[wild_iv_rarity],
         'mine': _side_context(mine, my_combatant),
         'opponent': _side_context(opponent, opponent_combatant),
         'moves': moves,
@@ -148,6 +169,15 @@ def _animation_step(action, mine):
     move = action.move
     hp_before = action.hp_before or [None, None]
     hp_after = action.hp_after or [None, None]
+    if action.kind == 'capture':
+        return {
+            'kind': 'capture',
+            'attacker': side_of_attacker,
+            'caught': action.hit,
+            'cry_url': (action.target.species.cry_url or '') if action.hit else '',
+            'hp_before': {'mine': hp_before[0], 'opponent': hp_before[1]},
+            'hp_after': {'mine': hp_after[0], 'opponent': hp_after[1]},
+        }
     return {
         'kind': action.kind,
         'attacker': side_of_attacker,
@@ -229,3 +259,16 @@ def flee_view(request, battle_id):
         messages.error(request, str(error))
         return redirect('battle_detail', battle_id=battle.pk)
     return redirect('my_pokemons')
+
+
+@login_required
+@require_POST
+def throw_ball_view(request, battle_id):
+    battle = _get_my_battle(request, battle_id)
+    item_id = request.POST.get('item', '')
+    ball = get_object_or_404(Item, pk=item_id if item_id.isdigit() else 0, kind=Item.KIND_POKEBALL)
+    try:
+        throw_ball(battle, request.user.perfiljogador, ball)
+    except BattleError as error:
+        messages.error(request, str(error))
+    return redirect('battle_detail', battle_id=battle.pk)

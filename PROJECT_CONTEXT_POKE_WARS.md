@@ -226,3 +226,7 @@ Django docs (tutorial, Models/QuerySet, Authentication, management commands, tes
 **2026-12-02 · Game loop phase 2 (starter)**
 - New players start with no Pokémon and must pick a starter at `/inicial/` (27 classic starters, Kanto→Paldea), once. It arrives at level 5 with every IV 21–31. Rules in `pokedex/starter.py`.
 - `PerfilJogador.inicial_escolhido`; until it's true, `pokedex/middleware.py` redirects gameplay pages (capture, team, battle, shop) to the choice; home and Pokédex stay open. Signup goes straight to the choice. Migration `jogadores/0003` marks players who already had Pokémon. Page: `choose_starter.html`, `static/css/starter.css`, `static/js/starter.js`.
+
+**2026-12-02 · Game loop phase 3 (wild capture)**
+- Wild Pokémon now get random IVs (`sortear_ivs`) instead of fixed 15; the battle card shows species rarity and IV rarity.
+- New battle action: throw a pokéball from the inventory (consumes 1). Chance = (capture_rate/255) × ball bonus × (1 − 2/3 × HP fraction), min 1%; mythic ball always catches (`battles/capture.py`, `services.throw_ball`, `/batalha/<id>/pokebola/`). Escape = lose the turn (only the wild attacks), can retry. Catch = new `PokemonCapturado` with the wild's species/level/IVs, battle status `captured` (`Battle.caught_pokemon`), XP like a win but no coins; ball-shake animation + cry. Migration `battles/0007`. `capture_rate` was already imported by `popular_pokedex`.

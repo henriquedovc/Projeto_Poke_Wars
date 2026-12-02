@@ -15,10 +15,10 @@
   data-battle data-battle-id="{{ battle.pk }}" data-battle-turn="{{ last_turn }}" data-battle-active="{% if battle.status == 'active' %}true{% else %}false{% endif %}"
   data-battle-intro="{% if battle.status == 'active' and battle.turn == 1 and not log %}true{% else %}false{% endif %}"
   data-cry-url="{{ opponent.species.cry_url|default:'' }}">
-  <div class="battle-side battle-side--opponent{% if opponent.fainted %} is-fainted{% endif %}" data-side="opponent">
+  <div class="battle-side battle-side--opponent{% if opponent.fainted %} is-fainted{% endif %}{% if battle.status == 'captured' %} is-caught{% endif %}" data-side="opponent">
     <div class="battle-card">
       <div class="battle-card__title"><strong>{{ opponent.name }}</strong><span>NV. {{ opponent.level }}</span></div>
-      <div class="battle-card__types">{% for t in opponent.types %}<span class="pokemon-detail__type">{{ t|title }}</span>{% endfor %}</div>
+      <div class="battle-card__types">{% for t in opponent.types %}<span class="pokemon-detail__type">{{ t|title }}</span>{% endfor %}<span class="rarity rarity--{{ opponent.species.raridade }}" title="Raridade da espécie">{{ opponent.species.get_raridade_display }}</span><span class="rarity rarity--{{ wild_iv_rarity }}" title="Raridade dos IVs deste selvagem">IV {{ wild_iv_rarity_label }}</span></div>
       <div class="battle-card__effects">{% if opponent.status %}<span class="status-chip status-chip--{{ opponent.status }}">{{ opponent.status_label }}</span>{% endif %}{% for stage in opponent.stages %}<span class="stage-chip{% if stage.value < 0 %} stage-chip--down{% endif %}">{{ stage.label }} {{ stage.value|stringformat:"+d" }}</span>{% endfor %}</div>
       <div class="battle-hp" role="img" aria-label="HP do selvagem: {{ opponent.current_hp }} de {{ opponent.max_hp }}">
         <span class="battle-hp__label">HP</span>
@@ -60,6 +60,14 @@
     {% for step in evolution %}
       <p class="battle-log__evolution">{{ evolution_name|default:step.de.nome }} evoluiu para {{ step.para.nome }}!{% if step.golpes_novos %} Golpes novos: {{ step.golpes_novos|join:', ' }}.{% endif %}</p>
     {% endfor %}
+  {% elif battle.status == 'captured' %}
+    <p class="battle-log__result">Você capturou {{ opponent.name }}!</p>
+    {% if mine.xp_gained %}
+      <p class="battle-log__xp">{{ mine.name }} ganhou {{ mine.xp_gained }} de XP!{% if mine.level_up %} Subiu para o nível {{ mine.level_after }}!{% endif %}</p>
+    {% endif %}
+    {% for step in evolution %}
+      <p class="battle-log__evolution">{{ evolution_name|default:step.de.nome }} evoluiu para {{ step.para.nome }}!{% if step.golpes_novos %} Golpes novos: {{ step.golpes_novos|join:', ' }}.{% endif %}</p>
+    {% endfor %}
   {% elif battle.status == 'fled' %}
     <p class="battle-log__result">Você fugiu da batalha.</p>
   {% endif %}
@@ -84,12 +92,31 @@
     </button>
   {% endif %}
 </form>
+<section class="battle-balls" aria-labelledby="battle-balls-title">
+  <h2 class="battle-balls__title" id="battle-balls-title">Pokébolas</h2>
+  {% if balls %}
+  <form method="post" action="{% url 'battle_throw_ball' battle.pk %}" class="battle-balls__list">
+    {% csrf_token %}
+    {% for ball in balls %}
+      <button class="battle-ball" type="submit" name="item" value="{{ ball.item.pk }}">
+        <span class="shop-card__icon shop-icon--pokebola shop-icon--{{ ball.item.rarity }} battle-ball__icon" aria-hidden="true"></span>
+        <strong>{{ ball.item.name }}</strong>
+        <span>Chance {{ ball.chance }} · você tem {{ ball.quantity }}</span>
+      </button>
+    {% endfor %}
+  </form>
+  <p class="battle-balls__hint">Quanto menos HP o selvagem tiver, maior a chance. Se ele escapar, você perde a vez.</p>
+  {% else %}
+  <p class="battle-balls__hint">Você está sem pokébolas. <a href="{% url 'shop' %}">Compre na loja</a> para capturar selvagens.</p>
+  {% endif %}
+</section>
 <form method="post" action="{% url 'battle_flee' battle.pk %}" class="battle-actions">
   {% csrf_token %}
   <button class="pixel-btn pixel-btn--secondary" type="submit">FUGIR</button>
 </form>
 {% else %}
 <div class="battle-actions">
+  {% if battle.caught_pokemon %}<a class="pixel-btn pixel-btn--blue" href="{% url 'pokemon_detail' battle.caught_pokemon.pk %}">VER {{ opponent.name|upper }}</a>{% endif %}
   <a class="pixel-btn" href="{% url 'my_pokemons' %}">VOLTAR AO TIME</a>
 </div>
 {% endif %}

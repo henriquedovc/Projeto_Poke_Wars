@@ -8,4 +8,5 @@ urlpatterns = [
     path('batalha/<int:battle_id>/', views.battle_detail, name='battle_detail'),
     path('batalha/<int:battle_id>/golpe/', views.choose_move_view, name='battle_choose_move'),
     path('batalha/<int:battle_id>/fugir/', views.flee_view, name='battle_flee'),
+    path('batalha/<int:battle_id>/pokebola/', views.throw_ball_view, name='battle_throw_ball'),
 ]

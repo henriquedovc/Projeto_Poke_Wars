@@ -28,12 +28,16 @@ class Battle(models.Model):
         ('active', 'Em andamento'),
         ('finished', 'Finalizada'),
         ('fled', 'Fugiu'),
+        ('captured', 'Capturado'),
     ]
 
     mode = models.CharField(max_length=10, choices=MODE_CHOICES, default='wild')
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='active')
     turn = models.PositiveIntegerField(default=1)            # turno que está sendo jogado agora
     winner_side = models.PositiveSmallIntegerField(null=True, blank=True)  # 1, 2 ou vazio
+    # Pokemon que o jogador capturou com pokébola (status 'captured')
+    caught_pokemon = models.ForeignKey(PokemonCapturado, on_delete=models.SET_NULL,
+                                       null=True, blank=True, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -97,13 +101,15 @@ class BattleAction(models.Model):
     """
     Uma ação do turno, na ordem em que aconteceu. Serve de histórico/log.
     kind: 'move' (usou um golpe), 'cant_move' (dormindo, paralisado...),
-    'info' (acordou, descongelou) ou 'residual' (dano de queimadura/veneno no fim do turno).
+    'info' (acordou, descongelou), 'residual' (dano de queimadura/veneno no fim do turno)
+    ou 'capture' (jogou pokébola: hit=True quando capturou; move_name = nome da pokébola).
     """
     KIND_CHOICES = [
         ('move', 'Golpe'),
         ('cant_move', 'Não conseguiu agir'),
         ('info', 'Aviso (acordou, descongelou)'),
         ('residual', 'Dano no fim do turno'),
+        ('capture', 'Jogou uma pokébola'),
     ]
     kind = models.CharField(max_length=20, choices=KIND_CHOICES, default='move')
     battle = models.ForeignKey(Battle, on_delete=models.CASCADE, related_name='actions')

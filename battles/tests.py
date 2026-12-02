@@ -20,6 +20,10 @@ from .stats import calculate_hp, calculate_stat
 from .type_chart import get_stab, get_type_multiplier
 
 
+IV_KEYS_TESTE = ('iv_hp', 'iv_ataque', 'iv_defesa',
+                 'iv_ataque_especial', 'iv_defesa_especial', 'iv_velocidade')
+
+
 class FakeRng:
     """
     Substitui o módulo random nos testes, para o resultado ser sempre o mesmo.
@@ -395,7 +399,9 @@ class BattleServiceTests(TestCase):
 
     def _start(self, level=5):
         from .services import start_wild_battle
-        return start_wild_battle(self.perfil, self.meu_squirtle, self.charmander, level)
+        # IVs fixos (15) para o resultado dos testes não depender do sorteio
+        return start_wild_battle(self.perfil, self.meu_squirtle, self.charmander, level,
+                                 wild_ivs={key: 15 for key in IV_KEYS_TESTE})
 
     def test_criar_batalha(self):
         battle = self._start()

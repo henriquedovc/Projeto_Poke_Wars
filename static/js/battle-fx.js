@@ -152,6 +152,21 @@
     if (critical) osc(ac, { from: 1400, to: 2200, dur: 0.12, vol: 0.03, at: 0.05 });
   }
 
+  // Pokébola: "tic" de cada balançada e o "clique" quando captura.
+  function playBallShake(at = 0) {
+    const ac = audioContext();
+    if (!ac) return;
+    noise(ac, { dur: 0.05, filter: 'bandpass', freq: 1800, q: 4, vol: 0.06, at });
+    osc(ac, { type: 'square', from: 300, to: 220, dur: 0.06, vol: 0.02, at });
+  }
+
+  function playBallClick() {
+    const ac = audioContext();
+    if (!ac) return;
+    osc(ac, { type: 'square', from: 1046, dur: 0.06, vol: 0.03 });
+    osc(ac, { type: 'square', from: 1568, dur: 0.12, vol: 0.03, at: 0.07 });
+  }
+
   // Desmaio: notas descendo devagar.
   function playFaintSound() {
     const ac = audioContext();
@@ -207,7 +222,7 @@
     };
     const other = (name) => (name === 'mine' ? 'opponent' : 'mine');
     const logLines = Array.from(document.querySelectorAll('.battle-log p'));
-    const buttons = Array.from(document.querySelectorAll('.battle-moves button, .battle-actions button'));
+    const buttons = Array.from(document.querySelectorAll('.battle-moves button, .battle-actions button, .battle-balls button'));
     const setBothHp = (hp) => {
       ['mine', 'opponent'].forEach((name) => {
         if (sides[name] && hp && hp[name] !== null && hp[name] !== undefined) setHp(sides[name], hp[name]);
@@ -216,6 +231,7 @@
 
     // Volta tudo para como estava ANTES do turno, para animar a partir dali.
     setBothHp(steps[0].hp_before);
+    if (sides.opponent) sides.opponent.classList.remove('is-caught');   // a captura aparece na animação
     logLines.forEach((line) => line.classList.add('is-hidden'));
     // trava os botões durante a animação (e lembra quais já estavam travados, ex.: golpe sem PP)
     const wasDisabled = buttons.map((button) => button.disabled);
@@ -227,6 +243,26 @@
       const target = sides[other(step.attacker)];
       if (!attacker || !target) continue;
       if (logLines[i]) logLines[i].classList.remove('is-hidden');
+
+      // Pokébola: o selvagem entra na bola, ela balança 3 vezes e captura ou ele escapa
+      if (step.kind === 'capture') {
+        const sprite = target.querySelector('.battle-sprite');
+        sprite.classList.add('is-capturing');
+        [0.5, 1.0, 1.5].forEach((at) => playBallShake(at));
+        await sleep(step.caught ? 2000 : 1300);
+        sprite.classList.remove('is-capturing');
+        if (step.caught) {
+          target.classList.add('is-caught');
+          playBallClick();
+          await sleep(500);
+          if (step.cry_url && window.PokeAudio) window.PokeAudio.playCry(step.cry_url);
+          await sleep(700);
+        } else {
+          flash(sprite, 'is-breakout', 450);
+          await sleep(600);
+        }
+        continue;
+      }
 
       // Não conseguiu agir (dormindo, paralisado...) ou só um aviso (acordou): só o texto
       if (step.kind === 'cant_move' || step.kind === 'info') {

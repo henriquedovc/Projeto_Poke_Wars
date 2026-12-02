@@ -454,3 +454,66 @@
 .battle-move__pp { font-family: var(--font-pixel); font-size: 9px !important; }
 .battle-move__pp.is-empty { color: var(--red) !important; }
 .battle-move:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+
+/* ---------- pokébolas na batalha (fase 3) ---------- */
+.battle-balls { margin-top: 22px; }
+.battle-balls__title { font-family: var(--font-pixel); font-size: 12px; margin: 0 0 12px; }
+.battle-balls__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+.battle-ball {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  align-items: center;
+  text-align: left;
+  padding: 10px 12px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--shadow);
+  font: inherit;
+  cursor: pointer;
+}
+.battle-ball:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--shadow); }
+.battle-ball:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.battle-ball:disabled { opacity: .6; cursor: wait; transform: none; }
+.battle-ball strong { font-family: var(--font-pixel); font-size: 9px; line-height: 1.7; }
+.battle-ball span:last-child { font-size: 19px; color: var(--ink-soft); grid-column: 2; }
+.battle-ball__icon { grid-row: 1 / span 2; width: 34px; height: 34px; border-width: 3px; }
+.battle-ball__icon::after { width: 9px; height: 9px; border-width: 2px; }
+.battle-balls__hint { font-size: 20px; color: var(--ink-soft); margin: 10px 0 0; }
+
+/* Animação da captura: o selvagem some e uma pokébola balança no lugar */
+.battle-sprite.is-capturing img,
+.battle-side.is-caught .battle-sprite img { opacity: 0; scale: .2; transition: opacity .25s, scale .25s; }
+.battle-sprite.is-capturing::after,
+.battle-side.is-caught .battle-sprite::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+  border: 4px solid #141a29;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #f2f2e8 0 4px, #141a29 4px 7px, transparent 7px),
+    linear-gradient(#db5149 0 44%, #141a29 44% 56%, #f2f2e8 56%);
+}
+.battle-sprite.is-capturing::after { animation: ball-shake 1.5s steps(6) .3s; }
+.battle-sprite.is-breakout img { animation: fx-pop-out .45s ease-out; }
+@keyframes ball-shake {
+  0%, 30%, 60%, 100% { rotate: 0deg; }
+  10%, 40%, 70% { rotate: -22deg; }
+  20%, 50%, 80% { rotate: 22deg; }
+}
+@keyframes fx-pop-out { from { scale: .2; opacity: 0; } to { scale: 1; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .battle-sprite.is-capturing::after, .battle-sprite.is-breakout img { animation: none; }
+}
