@@ -17,6 +17,7 @@ from django.db import models
 
 from jogadores.models import PerfilJogador
 from pokedex.models import EspeciePokemon, Move, PokemonCapturado
+from shop.models import Item
 
 
 class Battle(models.Model):
@@ -38,6 +39,8 @@ class Battle(models.Model):
     # Pokemon que o jogador capturou com pokébola (status 'captured')
     caught_pokemon = models.ForeignKey(PokemonCapturado, on_delete=models.SET_NULL,
                                        null=True, blank=True, related_name='+')
+    # Pokelure que estava ativa quando este selvagem apareceu (fase 5; vazio = nenhuma)
+    lure = models.ForeignKey(Item, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

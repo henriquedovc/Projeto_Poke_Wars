@@ -27,6 +27,7 @@ from pokedex.models import PokemonCapturado
 from pokedex.services import equipar_golpes_iniciais
 from pokedex.team import add_to_team_if_room, faint, next_ready
 from shop.economy import add_coins, battle_coins
+from shop.lures import LURE_COOLDOWN_MINUTES, lose_lure
 from shop.models import InventoryItem, Item
 
 from .battle import STRUGGLE, choose_best_move, run_turn
@@ -45,10 +46,11 @@ class BattleError(Exception):
 
 # ---------- criar a batalha ----------
 
-def start_wild_battle(perfil, captured_pokemon, wild_species, wild_level, wild_ivs=None):
+def start_wild_battle(perfil, captured_pokemon, wild_species, wild_level, wild_ivs=None, lure=None):
     """
     Cria uma batalha 1v1: pokemon do jogador (lado 1) contra um selvagem (lado 2).
     Sem wild_ivs, o selvagem ganha IVs sorteados de 0 a 31, como no gacha.
+    lure = pokelure que atraiu o selvagem (só para mostrar na tela; o sorteio é em shop/lures.py).
     """
     if captured_pokemon.jogador_id != perfil.pk:
         raise BattleError("Esse pokemon não é seu.")
@@ -62,7 +64,7 @@ def start_wild_battle(perfil, captured_pokemon, wild_species, wild_level, wild_i
     player_ivs = {key: getattr(captured_pokemon, key) for key in IV_KEYS}
 
     with transaction.atomic():
-        battle = Battle.objects.create(mode='wild')
+        battle = Battle.objects.create(mode='wild', lure=lure)
         _create_participant(battle, side=1, species=captured_pokemon.especie,
                             level=captured_pokemon.nivel, ivs=player_ivs,
                             player=perfil, captured_pokemon=captured_pokemon)
@@ -230,6 +232,9 @@ def resolve_turn(battle, participants, rng=random, player_skips=False, first_ord
         switch = _send_next(battle, side1, side2, order=first_order + len(actions))
         if switch is None:   # ninguém da equipe sobrou: perdeu
             battle.status, battle.winner_side = 'finished', 2
+            lost = _lose_lure(battle, side1, side2, order=first_order + len(actions))
+            if lost is not None:
+                actions.append(lost)
         else:
             actions.append(switch)
             battle.turn += 1
@@ -272,6 +277,27 @@ def _send_next(battle, fainted_participant, wild, order):
         battle=battle, turn=battle.turn, order=order, kind='switch',
         attacker=newcomer, target=wild, move_name=new_name, hit=True,
         target_hp_after=wild.current_hp, messages=[f"{old_name} desmaiou! Vai, {new_name}!"],
+        hp_before=hp_now, hp_after=hp_now,
+    )
+
+
+def _lose_lure(battle, player_side, wild, order):
+    """
+    A equipe inteira desmaiou numa batalha selvagem: se havia pokelure ativa, ela se perde
+    e começa o cooldown (shop/lures.py). Devolve a BattleAction 'info' com o aviso, ou None.
+    """
+    if battle.mode != 'wild' or player_side.player is None:
+        return None
+    lost = lose_lure(player_side.player)
+    if lost is None:
+        return None
+    hp_now = [player_side.current_hp, wild.current_hp]
+    return BattleAction.objects.create(
+        battle=battle, turn=battle.turn, order=order, kind='info',
+        attacker=player_side, target=wild, move_name=lost.name, hit=True,
+        target_hp_after=wild.current_hp,
+        messages=[f"Sua {lost.name} se perdeu! Espere {LURE_COOLDOWN_MINUTES} minutos "
+                  f"para ativar outra pokelure."],
         hp_before=hp_now, hp_after=hp_now,
     )
 

@@ -123,3 +123,51 @@
   background: linear-gradient(90deg, #ff5f6d, #ffc371, #47e891, #4bc0ff, #c86bff) top / 100% 44% no-repeat,
               linear-gradient(transparent 0 44%, var(--on-accent, #141a29) 44% 56%, #f2f2e8 56%);
 }
+
+/* ---------- pokelure ativa (fase 5) ---------- */
+.nav-lure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 23px;
+  color: var(--ball-top, var(--yellow));
+  white-space: nowrap;
+}
+.nav-lure:hover { text-decoration: underline; }
+.nav-lure__icon {   /* frasquinho de incenso pequeno */
+  display: inline-block;
+  width: 12px;
+  height: 18px;
+  flex: none;
+  border: 2px solid var(--ink);
+  border-radius: 4px 4px 3px 3px;
+  background: linear-gradient(#f2f2e8 0 25%, var(--ball-top, var(--red)) 25%);
+  vertical-align: middle;
+}
+.nav-lure--comum { --ball-top: #db5149; }
+.nav-lure--incomum { --ball-top: #4f8fdc; }
+.nav-lure--raro { --ball-top: #f2c230; }
+.nav-lure--epico { --ball-top: #9a5fd6; }
+.nav-lure--lendario { --ball-top: #f08a24; }
+.nav-lure--mitico { --ball-top: #e84fb0; }
+@media (max-width: 520px) { .nav-lure { font-size: 18px; } }
+
+.lure-status { display: flex; align-items: center; gap: 20px; padding: 16px 20px; margin: 0 0 24px; }
+.lure-status .shop-card__icon { flex: none; }
+.lure-status__name { display: block; font-family: var(--font-pixel); font-size: 12px; line-height: 1.7; }
+.lure-status__uses { font-size: 21px; margin: 4px 0 8px; }
+.lure-status__uses strong { color: var(--yellow); }
+.lure-status__bar { display: block; width: min(100%, 320px); height: 12px; border: 3px solid var(--ink); background: var(--paper-deep); }
+.lure-status__bar span { display: block; height: 100%; background: var(--yellow); }
+.shop-card__activate { width: 100%; }
+.shop-card__activate .pixel-btn { width: 100%; min-height: 44px; padding: 8px 10px; }
+.shop-card__activate .pixel-btn:disabled { cursor: not-allowed; }
+
+.lure-tag { color: var(--ball-top, inherit); }
+.lure-tag--comum { --ball-top: #db5149; }
+.lure-tag--incomum { --ball-top: #4f8fdc; }
+.lure-tag--raro { --ball-top: #c99a10; }
+.lure-tag--epico { --ball-top: #9a5fd6; }
+.lure-tag--lendario { --ball-top: #f08a24; }
+.lure-tag--mitico { --ball-top: #e84fb0; }
+.team-lure .nav-lure__icon { margin-right: 4px; }

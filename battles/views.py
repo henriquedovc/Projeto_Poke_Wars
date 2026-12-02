@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 from pokedex.gacha import calcular_raridade_geral
 from pokedex.models import EspeciePokemon, Move
 from pokedex.team import next_ready, team
+from shop.lures import roll_wild_encounter
 from shop.models import InventoryItem, Item
 
 from .capture import catch_chance, chance_label
@@ -62,10 +63,14 @@ def start_wild_battle_view(request):
         messages.error(request, "Sua equipe está vazia. Coloque pelo menos um pokémon nela.")
         return redirect('team')
 
-    wild_species = EspeciePokemon.objects.order_by('?').first()
+    # Sorteio do selvagem: a pokelure ativa (se houver) gasta 1 uso e puxa raridades mais altas
+    wild_species, wild_ivs, lure = roll_wild_encounter(perfil)
+    if wild_species is None:
+        messages.error(request, "A Pokédex ainda está vazia: não há selvagens para encontrar.")
+        return redirect('team')
     wild_level = max(1, lead.nivel + random.randint(*WILD_LEVEL_RANGE))
     try:
-        battle = start_wild_battle(perfil, lead, wild_species, wild_level)
+        battle = start_wild_battle(perfil, lead, wild_species, wild_level, wild_ivs, lure=lure)
     except BattleError as error:
         messages.error(request, str(error))
         return redirect('team')

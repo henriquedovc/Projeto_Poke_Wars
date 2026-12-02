@@ -80,6 +80,7 @@ The zip also has a leftover `db.sqlite3` (unused, git-ignored) and `venv/` (must
 | `/registrar/` `/entrar/` `/sair/` | register / login / logout | — | — |
 | `/inicial/` | `choose_starter_view` | `choose_starter` | yes |
 | `/loja/` · `/loja/comprar/<id>/` (POST) | `shop_view` · `buy_item_view` | `shop` · `shop_buy` | yes |
+| `/loja/pokelure/<id>/ativar/` (POST) | `activate_lure_view` | `activate_lure` | yes |
 | `/admin/` | Django admin | — | superuser |
 
 ### 3.2 Layers
@@ -235,3 +236,8 @@ Django docs (tutorial, Models/QuerySet, Authentication, management commands, tes
 - Team of up to 6 (`PokemonCapturado.posicao_equipe` = entry order), rules in `pokedex/team.py`; page `/equipe/` (reorder ▲▼, remove, add from the collection) + add/remove button on the detail page. Starter, pokéball catches and gacha join the team if there's room; migration `pokedex/0010` gives existing players a team (their 6 highest levels).
 - BATALHAR now starts from the team (`/batalha/selvagem/`, first non-fainted leads). When the player's Pokémon faints, the next ready one enters automatically (`BattleParticipant.active`, action `switch`, swap animation in `battle-fx.js`); losing = whole team fainted. XP: winner standing gets win XP, fainted ones get loss XP; coins only for the one on the field at the win.
 - Fainted (`desmaiado_ate`) = can't battle; free heal after 10 min or instant at `/centro-pokemon/` for 20 + 1 coin/level (single or "heal all"). Nav: Meus Pokémon / Equipe / Batalha / Centro. CSS `static/css/team.css`. Migrations `pokedex/0009-0010`, `battles/0008`.
+
+**2026-12-02 · Game loop phase 5 (pokelures)**
+- `shop.PlayerLure` (1 per player: active lure, uses left, cooldown) + rules in `shop/lures.py`. Activate from the shop (`/loja/pokelure/<id>/ativar/`, uses 1 from the bag); swap anytime (the old one returns to the bag only if unused). Each BATALHAR = 1 use; `Battle.lure` records it.
+- Weighted roll: species rarity weight = species count × `SPECIES_BOOST`^tier (1.1…2.0 by lure); IVs = best of `IV_ROLLS` sets (2/3/4/6/8/12). No lure = same as before. Mythic lure ≈ 40% legendary/mythic species (vs 9%).
+- Whole team faints with a lure active → lure lost + 10 min cooldown (log message). UI: lure chip with uses in the header (`shop/context_processors.py`), status panel + ATIVAR/TROCAR on the shop, line on the team page, tag on the battle screen. Migrations `shop/0003`, `battles/0009`. Tests `shop/test_lures.py`.

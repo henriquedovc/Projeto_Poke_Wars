@@ -76,6 +76,7 @@
         {% if user.is_authenticated %}
           <span class="nav-user">Olá, {{ user.username }}</span>
           <a class="nav-coins" href="{% url 'shop' %}" title="Suas moedas (clique para abrir a loja)"><span class="nav-coins__icon" aria-hidden="true"></span><span class="visually-hidden">Moedas: </span>{{ user.perfiljogador.moedas }}</a>
+          {% if active_lure %}<a class="nav-lure nav-lure--{{ active_lure.item.rarity }}" href="{% url 'shop' %}#shop-pokelure" title="{{ active_lure.item.name }} ativa: {{ active_lure.uses_left }} encontros restantes"><span class="nav-lure__icon" aria-hidden="true"></span><span class="visually-hidden">{{ active_lure.item.name }} ativa, encontros restantes: </span>{{ active_lure.uses_left }}</a>{% endif %}
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
             <button class="pixel-btn pixel-btn--secondary" type="submit">Sair</button>

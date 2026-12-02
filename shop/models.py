@@ -63,3 +63,26 @@ class InventoryItem(models.Model):
 
     def __str__(self):
         return f'{self.player} - {self.item} x{self.quantity}'
+
+
+class PlayerLure(models.Model):
+    """
+    A pokelure ativa de um jogador (fase 5). Uma linha por jogador, criada na primeira ativação.
+        item            -> a pokelure ativa agora (vazio = nenhuma)
+        uses_left       -> quantos encontros selvagens ela ainda dura
+        cooldown_until  -> depois de perder com pokelure ativa, só pode ativar outra após esse horário
+    Regras em shop/lures.py.
+    """
+    player = models.OneToOneField(PerfilJogador, on_delete=models.CASCADE, related_name='lure')
+    item = models.ForeignKey(Item, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    uses_left = models.PositiveSmallIntegerField(default=0)
+    cooldown_until = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        if self.is_active:
+            return f'{self.player} - {self.item} ({self.uses_left} usos)'
+        return f'{self.player} - sem pokelure'
+
+    @property
+    def is_active(self):
+        return self.item_id is not None and self.uses_left > 0

@@ -17,9 +17,32 @@
 <section class="shop-section" aria-labelledby="shop-{{ section.kind }}">
   <h2 class="shop-section__title" id="shop-{{ section.kind }}">{{ section.label }}</h2>
   <p class="shop-section__hint">
-    {% if section.kind == 'pokebola' %}Usadas para capturar pokémon selvagens nas batalhas (em breve).
-    {% else %}Funcionam como incenso: atraem selvagens mais raros. Só uma ativa por vez (em breve).{% endif %}
+    {% if section.kind == 'pokebola' %}Usadas para capturar pokémon selvagens nas batalhas.
+    {% else %}Funcionam como incenso: atraem selvagens de espécie e IVs mais raros. Cada encontro selvagem gasta 1 uso. Só uma ativa por vez.{% endif %}
   </p>
+  {% if section.kind == 'pokelure' %}
+  <div class="pixel-panel lure-status{% if lure %} lure-status--{{ lure.item.rarity }}{% endif %}" role="status">
+    {% if lure %}
+      <div class="shop-card__icon shop-icon--pokelure shop-icon--{{ lure.item.rarity }}" aria-hidden="true"></div>
+      <div>
+        <span class="shop-wallet__label">POKELURE ATIVA</span>
+        <strong class="lure-status__name">{{ lure.item.name }}</strong>
+        <p class="lure-status__uses"><strong>{{ lure.uses_left }}</strong> de {{ lure.item.lure_uses }} encontros restantes</p>
+        <span class="lure-status__bar" aria-hidden="true"><span style="width: {% widthratio lure.uses_left lure.item.lure_uses 100 %}%"></span></span>
+      </div>
+    {% elif lure_wait %}
+      <div>
+        <span class="shop-wallet__label">POKELURE EM ESPERA</span>
+        <p class="lure-status__uses">Sua equipe desmaiou com uma pokelure ativa e ela se perdeu. Você pode ativar outra em <strong>{{ lure_wait }}</strong>.</p>
+      </div>
+    {% else %}
+      <div>
+        <span class="shop-wallet__label">NENHUMA POKELURE ATIVA</span>
+        <p class="lure-status__uses">Ative uma da mochila abaixo. Trocar é livre: a antiga só volta para a mochila se ainda não foi usada. Se a equipe inteira desmaiar, a pokelure se perde e é preciso esperar {{ lure_cooldown_minutes }} minutos.</p>
+      </div>
+    {% endif %}
+  </div>
+  {% endif %}
   <div class="shop-grid">
     {% for item in section.items %}
     <article class="pixel-panel shop-card shop-card--{{ item.rarity }}">
@@ -39,6 +62,12 @@
           <span class="shop-coin shop-coin--small" aria-hidden="true"></span>{{ item.price }}
         </button>
       </form>
+      {% if item.kind == 'pokelure' and item.owned %}
+      <form class="shop-card__activate" method="post" action="{% url 'activate_lure' item.pk %}">
+        {% csrf_token %}
+        <button class="pixel-btn pixel-btn--blue" type="submit"{% if lure_wait %} disabled title="Espere {{ lure_wait }}"{% elif lure %} title="Troca a {{ lure.item.name }} ativa por esta"{% endif %}>{% if lure %}TROCAR PARA ESTA{% else %}ATIVAR{% endif %}</button>
+      </form>
+      {% endif %}
     </article>
     {% endfor %}
   </div>

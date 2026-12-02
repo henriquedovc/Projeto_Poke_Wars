@@ -3,7 +3,7 @@
 {% block conteudo %}
 <section class="page-heading">
   <div>
-    <span class="eyebrow">BATALHA SELVAGEM</span>
+    <span class="eyebrow">BATALHA SELVAGEM{% if battle.lure %} · <span class="lure-tag lure-tag--{{ battle.lure.rarity }}" title="Este selvagem foi atraído pela sua pokelure">ATRAÍDO POR {{ battle.lure.name|upper }}</span>{% endif %}</span>
     <h1 class="page-title">{{ mine.name }} x {{ opponent.name }}</h1>
   </div>
   <span class="count-chip">{% if battle.status == 'active' %}TURNO {{ battle.turn }}{% else %}{{ battle.get_status_display|upper }}{% endif %}</span>
