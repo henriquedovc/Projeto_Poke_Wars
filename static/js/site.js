@@ -38,6 +38,8 @@
   const captureTimers = new Set();
   const backgroundAudio = document.getElementById('background-audio');
   const captureAudio = document.getElementById('capture-audio');
+  const battleAudio = document.getElementById('battle-audio');
+  const cryAudio = document.getElementById('cry-audio');
   const progressStepMs = 14;
 
   try {
@@ -137,15 +139,133 @@
     oscillator.stop(start + duration + 0.02);
   }
 
-  function startBackgroundAudio() {
-    if (muted || !backgroundAudio) return;
-    backgroundAudio.volume = 0.1;
+  const BACKGROUND_VOLUME = 0.1;
+  const BATTLE_VOLUME = 0.1875;   // música de batalha (era 0.25, reduzida em 25%)
+
+  // Muda o volume de um <audio> aos poucos (fade). Devolve uma Promise que termina junto.
+  function fadeAudio(audio, toVolume, ms) {
+    return new Promise((resolve) => {
+      if (!audio) {
+        resolve();
+        return;
+      }
+      const fromVolume = audio.volume;
+      const started = performance.now();
+      const timer = window.setInterval(() => {
+        const progress = Math.min(1, (performance.now() - started) / ms);
+        audio.volume = Math.max(0, Math.min(1, fromVolume + (toVolume - fromVolume) * progress));
+        if (progress >= 1) {
+          window.clearInterval(timer);
+          resolve();
+        }
+      }, 50);
+    });
+  }
+
+  function startBackgroundAudio(options = {}) {
+    if (muted || !backgroundAudio || cryPlaying()) return;
+    // Na tela de uma batalha em andamento, a música de fundo é a de batalha.
+    if (onActiveBattlePage()) {
+      startBattleMusic();
+      return;
+    }
+    stopBattleMusic();
+    if (options.fadeInMs) {
+      backgroundAudio.volume = 0;
+      fadeAudio(backgroundAudio, BACKGROUND_VOLUME, options.fadeInMs);
+    } else {
+      backgroundAudio.volume = BACKGROUND_VOLUME;
+    }
     backgroundAudio.play().then(updateSoundToggle).catch(updateSoundToggle);
     updateSoundToggle();
   }
 
   function stopBackgroundAudio() {
     if (backgroundAudio) backgroundAudio.pause();
+  }
+
+  function cryPlaying() {
+    return Boolean(cryAudio && !cryAudio.paused);
+  }
+
+  function onActiveBattlePage() {
+    const arena = document.querySelector('[data-battle]');
+    return Boolean(arena && arena.dataset.battleActive === 'true');
+  }
+
+  function startBattleMusic() {
+    if (muted || !battleAudio || cryPlaying()) return;
+    stopBackgroundAudio();
+    battleAudio.volume = BATTLE_VOLUME;
+    battleAudio.play().then(updateSoundToggle).catch(updateSoundToggle);
+  }
+
+  function stopBattleMusic() {
+    if (battleAudio) battleAudio.pause();
+  }
+
+  // Toca o cry de um pokemon. Enquanto ele toca, nenhuma música (do site ou de batalha) toca.
+  // onDone roda uma única vez quando o cry termina (ou se não deu para tocar).
+  function playCry(url, onDone) {
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      updateSoundToggle();
+      if (onDone) onDone();
+    };
+    if (!url || !cryAudio || muted) {
+      done();
+      return;
+    }
+    stopBackgroundAudio();
+    stopBattleMusic();
+    cryAudio.onended = done;
+    cryAudio.onerror = done;
+    cryAudio.src = url;
+    cryAudio.volume = 0.6;
+    cryAudio.play().then(updateSoundToggle).catch(done);
+  }
+
+  // O battle-fx.js usa isto para tocar os sons de ataque respeitando o botão de som.
+  window.PokeAudio = {
+    context: () => (!muted && ensureAudioContext() ? audioContext : null),
+  };
+
+  let battleEndingSequence = 0;
+
+  // Fim da batalha: espera a última animação e o desmaio, abaixa a música de batalha
+  // devagar, dá uma pausa e só então a música do site volta, também devagar.
+  async function finishBattleMusic(animationDone) {
+    const sequence = ++battleEndingSequence;
+    await animationDone;
+    await new Promise((resolve) => window.setTimeout(resolve, 1200));
+    if (sequence !== battleEndingSequence || onActiveBattlePage()) return;
+    await fadeAudio(battleAudio, 0, 1800);
+    if (sequence !== battleEndingSequence || onActiveBattlePage()) return;
+    stopBattleMusic();
+    if (battleAudio) battleAudio.volume = BATTLE_VOLUME;
+    await new Promise((resolve) => window.setTimeout(resolve, 700));
+    if (sequence !== battleEndingSequence || onActiveBattlePage()) return;
+    startBackgroundAudio({ fadeInMs: 2500 });
+  }
+
+  function initializeBattlePage() {
+    const arena = document.querySelector('[data-battle]');
+    // anima o último turno (se houver); play() devolve uma Promise que termina com a animação
+    const animationDone = arena && window.BattleFx ? window.BattleFx.play() : Promise.resolve();
+    if (!arena || arena.dataset.battleActive !== 'true') {
+      // Saiu da batalha (ou ela acabou): volta para a música normal do site, sem cortes.
+      if (battleAudio && !battleAudio.paused) finishBattleMusic(animationDone);
+      return;
+    }
+    battleEndingSequence++;   // começou outra batalha: cancela um fim de batalha pendente
+    if (arena.dataset.battleIntro === 'true' && arena.dataset.introPlayed !== 'true') {
+      arena.dataset.introPlayed = 'true';
+      playCry(arena.dataset.cryUrl, startBattleMusic);   // só o cry do inimigo
+    } else {
+      startBattleMusic();
+    }
   }
 
   function playSuspenseStep() {
@@ -252,6 +372,8 @@
     const active = Boolean(!muted && (
       (backgroundAudio && !backgroundAudio.paused)
       || (captureAudio && !captureAudio.paused)
+      || (battleAudio && !battleAudio.paused)
+      || cryPlaying()
       || (audioContext && audioContext.state === 'running' && suspenseTimer)
     ));
     toggle.textContent = active ? '♫' : '♪̸';
@@ -281,7 +403,7 @@
     if (!button) return;
     const cooldownActive = performance.now() < captureCooldownDeadline;
     const presentationActive = Boolean(captureStage && captureStage.dataset.result === 'true' && !captureStage.classList.contains('is-revealed'));
-    const captureAudioActive = Boolean(captureAudio && !captureAudio.paused);
+    const captureAudioActive = Boolean((captureAudio && !captureAudio.paused) || cryPlaying());
     button.disabled = cooldownActive || presentationActive || captureAudioActive;
   }
 
@@ -363,6 +485,8 @@
     const active = Boolean(!muted && (
       (backgroundAudio && !backgroundAudio.paused)
       || (captureAudio && !captureAudio.paused)
+      || (battleAudio && !battleAudio.paused)
+      || cryPlaying()
       || (audioContext && audioContext.state === 'running' && suspenseTimer)
     ));
     muted = active;
@@ -370,7 +494,9 @@
     if (muted) {
       stopBackgroundAudio();
       stopSuspenseMusic();
+      stopBattleMusic();
       if (captureAudio) captureAudio.pause();
+      if (cryAudio) cryAudio.pause();
     } else if (captureStage && captureStage.classList.contains('is-suspense')) {
       startSuspenseMusic();
     } else {
@@ -390,6 +516,7 @@
   if (!muted) startBackgroundAudio();
   updateSoundToggle();
   updateCaptureButtonState();
+  initializeBattlePage();
 
   let navigationSequence = 0;
 
@@ -411,7 +538,22 @@
     if (suspenseTimer) stopSuspenseMusic();
   }
 
+  // Na captura: primeiro o cry do pokemon capturado, depois a musiquinha de captura.
   function playCapturedAudio() {
+    const cryUrl = captureStage ? captureStage.dataset.cryUrl : '';
+    if (!cryUrl || muted) {
+      playCaptureJingle();
+      return;
+    }
+    if (suspenseTimer) {
+      resumeBackgroundAfterSuspense = false;
+      stopSuspenseMusic();
+    }
+    playCry(cryUrl, playCaptureJingle);
+    updateCaptureButtonState();
+  }
+
+  function playCaptureJingle() {
     if (!captureAudio || muted) return;
     const resumeBackground = !muted;
     if (suspenseTimer) {
@@ -624,6 +766,7 @@
         }
       }
       initializeCapturePage();
+      initializeBattlePage();
       window.scrollTo(0, 0);
       document.dispatchEvent(new CustomEvent('site:navigated', { detail: { url: destination } }));
     }).catch(() => {
@@ -653,7 +796,10 @@
       event.preventDefault();
       return;
     }
-    const destination = new URL(submitter && submitter.formAction || form.action || window.location.href, window.location.href);
+    // button.formAction devolve a URL da página atual quando o botão não tem o atributo formaction,
+    // então só usamos ele se o atributo existir; senão vale o action do próprio form.
+    const submitterAction = submitter && submitter.hasAttribute('formaction') ? submitter.formAction : '';
+    const destination = new URL(submitterAction || form.action || window.location.href, window.location.href);
     if (destination.origin !== window.location.origin || destination.pathname.startsWith('/admin/')) return;
     event.preventDefault();
     const data = submitter ? new FormData(form, submitter) : new FormData(form);

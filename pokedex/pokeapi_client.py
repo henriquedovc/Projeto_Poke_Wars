@@ -49,3 +49,12 @@ def extrair_learnset_level_up(dados_pokemon):
                         learnset[nome_golpe] = nivel
 
     return list(learnset.items())
+
+
+def extrair_cry(dados_pokemon):
+    """
+    URL do áudio (cry) do pokemon, ou None.
+    'latest' é o som dos jogos novos; 'legacy' é o som antigo (só existe até a 5ª geração).
+    """
+    cries = dados_pokemon.get('cries') or {}
+    return cries.get('latest') or cries.get('legacy')

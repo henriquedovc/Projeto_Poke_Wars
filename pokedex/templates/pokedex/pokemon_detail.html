@@ -6,11 +6,20 @@
   <div><span class="eyebrow">FICHA DO TREINADOR</span><h1 class="page-title">{{ nome_exibido }}</h1><p class="page-subtitle">{{ captura.especie.nome }} · Nº {{ captura.especie.pokeapi_id|stringformat:'03d' }}</p></div>
   <div class="pokemon-detail__level-stack">
     <span class="count-chip">NÍVEL {{ captura.nivel }}</span>
+    <div class="pokemon-detail__xp" role="img" aria-label="Experiência: faltam {{ xp.to_next }} de XP para o próximo nível">
+      <span class="pokemon-detail__xp-label">XP</span>
+      <span class="pokemon-detail__xp-bar"><span style="--xp: {{ xp.percent }}%"></span></span>
+      <span class="pokemon-detail__xp-text">{% if xp.needed %}{{ xp.current }} / {{ xp.needed }}{% else %}Nível máximo{% endif %}</span>
+    </div>
     <div class="pokemon-detail__overall-iv iv-rarity--{{ raridade_iv_geral }}">
       <span>IV GERAL</span>
       <strong>{{ media_ivs }} / 31</strong>
       <span>{{ raridade_iv_geral_label }}</span>
     </div>
+    <form method="post" action="{% url 'start_wild_battle' captura.pk %}" class="pokemon-detail__battle-form">
+      {% csrf_token %}
+      <button class="pixel-btn" type="submit">BATALHAR</button>
+    </form>
   </div>
 </section>
 <div class="pokemon-detail__layout">

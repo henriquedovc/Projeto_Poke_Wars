@@ -10,6 +10,8 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from battles.experience import progress as xp_progress
+from battles.stats import calculate_hp, calculate_stat
 from jogadores.models import PerfilJogador
 from .gacha import FAIXAS_RARIDADE_IV, calcular_raridade_de_iv, calcular_raridade_geral
 from .models import EspeciePokemon, PokemonCapturado
@@ -242,8 +244,9 @@ def pokemon_detail(request, captura_id):
 		iv = getattr(captura, campo_iv)
 		ivs[campo_iv] = iv
 		raridade_iv = calcular_raridade_de_iv(iv)
-		valor = ((2 * base + iv) * captura.nivel // 100) + captura.nivel + (10 if is_hp else 5)
-		maximo = ((2 * 255 + 31) * captura.nivel // 100) + captura.nivel + (10 if is_hp else 5)
+		calcular = calculate_hp if is_hp else calculate_stat
+		valor = calcular(base, iv, captura.nivel)
+		maximo = calcular(255, 31, captura.nivel)
 		atributos_calculados.append({
 			'nome': nome,
 			'base': base,
@@ -260,6 +263,7 @@ def pokemon_detail(request, captura_id):
 		'captura': captura,
 		'atributos': atributos_calculados,
 		'nome_exibido': captura.apelido or captura.especie.nome,
+		'xp': xp_progress(captura),
 		'media_ivs': media_ivs,
 		'raridade_iv_geral': raridade_iv_geral,
 		'raridade_iv_geral_label': dict(EspeciePokemon.RARIDADE_CHOICES)[raridade_iv_geral],

@@ -13,6 +13,7 @@ class BattleMove:
     power: int | None
     accuracy: int | None   # None = golpe que nunca erra
     priority: int = 0
+    move_id: int | None = None   # id do Move no banco (None no Struggle)
 
 
 @dataclass
@@ -43,6 +44,7 @@ def _to_battle_move(move):
         power=move.poder,
         accuracy=move.precisao,
         priority=move.prioridade,
+        move_id=move.pk,
     )
 
 

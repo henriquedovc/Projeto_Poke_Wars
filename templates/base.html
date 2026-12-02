@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#203149">
+  <meta name="theme-color" content="#0b101b">
   <title>{% block titulo %}Pokemon Battle{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,6 +13,10 @@
   <link rel="stylesheet" href="{% static 'css/collection-filters.css' %}">
   <link rel="stylesheet" href="{% static 'css/capture-effects.css' %}?v=rarity-grid-3">
   <link rel="stylesheet" href="{% static 'css/pokemon-detail.css' %}">
+  <link rel="stylesheet" href="{% static 'css/battle.css' %}">
+  <link rel="stylesheet" href="{% static 'css/home.css' %}">
+  {# Tema escuro: precisa ser o último CSS, porque sobrescreve as cores dos outros #}
+  <link rel="stylesheet" href="{% static 'css/theme-dark.css' %}">
   <script>
     try {
       const introKey = 'pokemon-battle-intro-seen';
@@ -34,6 +38,8 @@
 <body>
   <audio id="background-audio" src="{% static 'audio/base_audio.mp3' %}" loop preload="auto"></audio>
   <audio id="capture-audio" src="{% static 'audio/pokemon_captured.mp3' %}" preload="auto"></audio>
+  <audio id="battle-audio" src="{% static 'audio/dpp-trainer.mp3' %}" loop preload="none"></audio>
+  <audio id="cry-audio" preload="none"></audio>
   <div class="preloader" id="preloader" data-roar-src="{% static 'audio/charizards-roar-audiotrimmer.mp3' %}" role="status" aria-label="Carregando página">
     <div class="preloader__grid" aria-hidden="true"></div>
     <div class="preloader__label">PREPARANDO A BATALHA...</div>
@@ -48,12 +54,13 @@
   </div>
   <header class="site-header">
     <nav class="nav-inner" aria-label="Navegação principal">
-      <a class="brand" href="{% url 'pokedex_list' %}"><span class="brand-mark" aria-hidden="true"></span>POKEMON<br>BATTLE</a>
+      <a class="brand" href="{% url 'home' %}"><span class="brand-mark" aria-hidden="true"></span>POKEMON<br>BATTLE</a>
       <div class="nav-links">
         <a href="{% url 'pokedex_list' %}">Pokédex</a>
         {% if user.is_authenticated %}
           <a href="{% url 'gacha' %}">Capturar</a>
           <a href="{% url 'my_pokemons' %}">Meu time</a>
+          <a href="{% url 'battle_home' %}">Batalha</a>
         {% endif %}
       </div>
       <div class="nav-actions">
@@ -76,6 +83,7 @@
     {% block conteudo %}{% endblock %}
   </main>
   <footer class="site-footer">POKEMON BATTLE <span>✦</span> SUA JORNADA COMEÇA AQUI</footer>
+  <script defer src="{% static 'js/battle-fx.js' %}"></script>
   <script defer src="{% static 'js/site.js' %}"></script>
   {% block extra_scripts %}{% endblock %}
 </body>

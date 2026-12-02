@@ -3,7 +3,7 @@
 {% block conteudo %}
 <section class="page-heading"><div><span class="eyebrow">É HORA DO ENCONTRO</span><h1 class="page-title">Área de captura</h1><p class="page-subtitle">Quem vai aparecer desta vez?</p></div></section>
 <div class="gacha-layout">
-  <section class="pixel-panel capture-stage" data-capture-stage data-result="{% if pokemon_capturado %}true{% else %}false{% endif %}" data-rarity="{{ pokemon_capturado.especie.raridade|default:''|lower }}" data-cooldown-seconds="{{ capture_cooldown_seconds|default:0 }}" aria-label="Resultado da captura">
+  <section class="pixel-panel capture-stage" data-capture-stage data-result="{% if pokemon_capturado %}true{% else %}false{% endif %}" data-rarity="{{ pokemon_capturado.especie.raridade|default:''|lower }}" data-cooldown-seconds="{{ capture_cooldown_seconds|default:0 }}" data-cry-url="{{ pokemon_capturado.especie.cry_url|default:'' }}" aria-label="Resultado da captura">
     <div class="capture-burst" aria-hidden="true"></div>
     <div class="capture-rarity-effect" data-rarity-effect aria-hidden="true"></div>
     <div class="capture-preview" data-capture-preview aria-hidden="true"><img class="capture-preview__sprite" data-preview-sprite alt=""></div>

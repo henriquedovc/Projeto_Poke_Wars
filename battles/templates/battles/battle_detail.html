@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% block titulo %}Batalha • {{ mine.name }} x {{ opponent.name }}{% endblock %}
+{% block conteudo %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">BATALHA SELVAGEM</span>
+    <h1 class="page-title">{{ mine.name }} x {{ opponent.name }}</h1>
+  </div>
+  <span class="count-chip">{% if battle.status == 'active' %}TURNO {{ battle.turn }}{% else %}{{ battle.get_status_display|upper }}{% endif %}</span>
+</section>
+
+{# data-battle: avisa o site.js que esta é a tela de batalha (troca a música de fundo pela de batalha). #}
+{# data-cry-url é só do inimigo: o cry do seu pokemon não toca. data-intro = primeiro turno, toca o cry. #}
+<section class="pixel-panel battle-arena" aria-label="Campo de batalha"
+  data-battle data-battle-id="{{ battle.pk }}" data-battle-turn="{{ last_turn }}" data-battle-active="{% if battle.status == 'active' %}true{% else %}false{% endif %}"
+  data-battle-intro="{% if battle.status == 'active' and battle.turn == 1 and not log %}true{% else %}false{% endif %}"
+  data-cry-url="{{ opponent.species.cry_url|default:'' }}">
+  <div class="battle-side battle-side--opponent{% if opponent.fainted %} is-fainted{% endif %}" data-side="opponent">
+    <div class="battle-card">
+      <div class="battle-card__title"><strong>{{ opponent.name }}</strong><span>NV. {{ opponent.level }}</span></div>
+      <div class="battle-card__types">{% for t in opponent.types %}<span class="pokemon-detail__type">{{ t|title }}</span>{% endfor %}</div>
+      <div class="battle-hp" role="img" aria-label="HP do selvagem: {{ opponent.current_hp }} de {{ opponent.max_hp }}">
+        <span class="battle-hp__label">HP</span>
+        <span class="battle-hp__bar"><span class="battle-hp__fill battle-hp__fill--{{ opponent.hp_color }}" style="--hp: {{ opponent.hp_percent }}%" data-max-hp="{{ opponent.max_hp }}"></span></span>
+      </div>
+    </div>
+    <div class="battle-sprite"><span class="battle-fx" aria-hidden="true"></span>{% if opponent.species.sprite_url %}<img src="{{ opponent.species.sprite_url }}" alt="{{ opponent.species.nome }}">{% endif %}</div>
+  </div>
+
+  <div class="battle-side battle-side--mine{% if mine.fainted %} is-fainted{% endif %}" data-side="mine">
+    <div class="battle-sprite battle-sprite--back"><span class="battle-fx" aria-hidden="true"></span>{% if mine.species.sprite_url %}<img src="{{ mine.species.sprite_url }}" alt="{{ mine.species.nome }}">{% endif %}</div>
+    <div class="battle-card">
+      <div class="battle-card__title"><strong>{{ mine.name }}</strong><span>NV. {{ mine.level }}</span></div>
+      <div class="battle-card__types">{% for t in mine.types %}<span class="pokemon-detail__type">{{ t|title }}</span>{% endfor %}</div>
+      <div class="battle-hp" role="img" aria-label="Seu HP: {{ mine.current_hp }} de {{ mine.max_hp }}">
+        <span class="battle-hp__label">HP</span>
+        <span class="battle-hp__bar"><span class="battle-hp__fill battle-hp__fill--{{ mine.hp_color }}" style="--hp: {{ mine.hp_percent }}%" data-max-hp="{{ mine.max_hp }}"></span></span>
+      </div>
+      <div class="battle-hp__numbers">{{ mine.current_hp }} / {{ mine.max_hp }}</div>
+    </div>
+  </div>
+</section>
+
+<section class="pixel-panel battle-log" aria-live="polite">
+  {% if log %}
+    {% for line in log %}<p>{{ line }}</p>{% endfor %}
+  {% elif battle.status == 'active' %}
+    <p>Um {{ opponent.name }} selvagem apareceu! O que {{ mine.name }} vai fazer?</p>
+  {% endif %}
+  {% if battle.status == 'finished' %}
+    <p class="battle-log__result">{% if battle.winner_side == 1 %}Você venceu!{% else %}{{ mine.name }} desmaiou. Você perdeu...{% endif %}</p>
+    {% if mine.xp_gained %}
+      <p class="battle-log__xp">{{ mine.name }} ganhou {{ mine.xp_gained }} de XP!{% if mine.level_up %} Subiu para o nível {{ mine.level_after }}!{% endif %}</p>
+    {% endif %}
+  {% elif battle.status == 'fled' %}
+    <p class="battle-log__result">Você fugiu da batalha.</p>
+  {% endif %}
+</section>
+
+{% if battle.status == 'active' %}
+<form method="post" action="{% url 'battle_choose_move' battle.pk %}" class="battle-moves" aria-label="Escolha um golpe">
+  {% csrf_token %}
+  {% for move in moves %}
+    <button class="battle-move battle-move--{{ move.type }}" type="submit" name="move" value="{{ move.id }}">
+      <strong>{{ move.name }}</strong>
+      <span>{{ move.type|title }} · {{ move.category }}</span>
+      <span>Poder {{ move.power }} · Precisão {{ move.accuracy }}</span>
+    </button>
+  {% empty %}
+    <button class="battle-move" type="submit" name="move" value="">
+      <strong>struggle</strong><span>Sem golpes equipados</span>
+    </button>
+  {% endfor %}
+</form>
+<form method="post" action="{% url 'battle_flee' battle.pk %}" class="battle-actions">
+  {% csrf_token %}
+  <button class="pixel-btn pixel-btn--secondary" type="submit">FUGIR</button>
+</form>
+{% else %}
+<div class="battle-actions">
+  <a class="pixel-btn" href="{% url 'my_pokemons' %}">VOLTAR AO TIME</a>
+</div>
+{% endif %}
+{{ turn_animation|json_script:"battle-turn-animation" }}
+{% endblock %}

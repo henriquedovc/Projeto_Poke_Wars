@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulo %}Pokemon Battle • Início{% endblock %}
+{% block conteudo %}
+<section class="title-screen" aria-labelledby="title-screen-heading">
+  <div class="title-screen__stage" aria-hidden="true">
+    <img class="title-screen__rival title-screen__rival--fire" src="{% static 'img/charizard.gif' %}" alt="">
+    <img class="title-screen__rival title-screen__rival--water" src="{% static 'img/blastoise.gif' %}" alt="">
+  </div>
+
+  <h1 class="title-screen__logo" id="title-screen-heading">
+    <span>Pokemon</span>
+    <span>Battle</span>
+  </h1>
+
+  {# Caixa de diálogo: o texto é "digitado" só com CSS (a fonte pixel tem letras de largura igual) #}
+  <div class="dialog-box" role="note">
+    <p class="dialog-box__line" style="--chars: 29">Um pokémon selvagem apareceu!</p>
+    <p class="dialog-box__line dialog-box__line--second" style="--chars: 41">Capture, monte seu time e vença batalhas.</p>
+    <span class="dialog-box__next" aria-hidden="true"></span>
+  </div>
+
+  <div class="title-screen__actions">
+    {% if user.is_authenticated %}
+      {% if active_battle %}
+        <a class="pixel-btn" href="{% url 'battle_detail' active_battle.pk %}">Voltar para a batalha</a>
+      {% elif team_size %}
+        <a class="pixel-btn" href="{% url 'my_pokemons' %}">Escolher quem vai batalhar</a>
+      {% else %}
+        <a class="pixel-btn" href="{% url 'gacha' %}">Capturar o primeiro pokémon</a>
+      {% endif %}
+      <a class="pixel-btn pixel-btn--secondary" href="{% url 'gacha' %}">Capturar</a>
+    {% else %}
+      <a class="pixel-btn" href="{% url 'register' %}">Criar conta</a>
+      <a class="pixel-btn pixel-btn--secondary" href="{% url 'login' %}">Já tenho conta</a>
+    {% endif %}
+  </div>
+</section>
+
+<section class="journey" aria-labelledby="journey-heading">
+  <h2 class="journey__heading" id="journey-heading">Sua jornada</h2>
+  <p class="journey__intro">
+    {% if user.is_authenticated %}
+      {% if team_size %}Seu time tem {{ team_size }} pokémon{{ team_size|pluralize }}. {% endif %}Cada passo leva ao próximo.
+    {% else %}
+      Três passos, do primeiro encontro até a vitória.
+    {% endif %}
+  </p>
+
+  {# É uma sequência de verdade (capturar -> montar o time -> batalhar), por isso os números. #}
+  <ol class="route">
+    <li class="route__stop">
+      <span class="route__marker">1</span>
+      <div class="route__sprite">{% with s=step_sprites.0 %}{% if s %}<img src="{{ s.sprite_url }}" alt="{{ s.nome }}" loading="lazy">{% endif %}{% endwith %}</div>
+      <h3>Capture</h3>
+      <p>Abra uma pokébola e descubra quem aparece. Cada pokémon chega com IVs sorteados, e a raridade vai de comum a mítico.</p>
+      <a href="{% url 'gacha' %}">Ir para a captura</a>
+    </li>
+    <li class="route__stop">
+      <span class="route__marker">2</span>
+      <div class="route__sprite">{% with s=step_sprites.1 %}{% if s %}<img src="{{ s.sprite_url }}" alt="{{ s.nome }}" loading="lazy">{% endif %}{% endwith %}</div>
+      <h3>Monte seu time</h3>
+      <p>Veja os atributos de cada captura, filtre por raridade e decida quem vale a pena levar para a luta.</p>
+      <a href="{% url 'my_pokemons' %}">Ver meu time</a>
+    </li>
+    <li class="route__stop">
+      <span class="route__marker">3</span>
+      <div class="route__sprite">{% with s=step_sprites.2 %}{% if s %}<img src="{{ s.sprite_url }}" alt="{{ s.nome }}" loading="lazy">{% endif %}{% endwith %}</div>
+      <h3>Batalhe</h3>
+      <p>Enfrente pokémon selvagens em turnos, com golpes de verdade, vantagem de tipo e acertos críticos.</p>
+      <a href="{% url 'battle_home' %}">Começar uma batalha</a>
+    </li>
+  </ol>
+</section>
+
+<p class="home-footnote">
+  {{ species_count }} espécies e {{ move_count }} golpes, com dados da <a href="https://pokeapi.co/" rel="external">PokeAPI</a>.
+  Em breve: pokébolas, iscas e batalhas entre jogadores.
+  Quer só olhar? <a href="{% url 'pokedex_list' %}">Abra a Pokédex</a>.
+</p>
+{% endblock %}

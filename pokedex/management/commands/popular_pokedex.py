@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 from pokedex.models import EspeciePokemon
-from pokedex.pokeapi_client import buscar_pokemon, buscar_especie, extrair_stat
+from pokedex.pokeapi_client import buscar_pokemon, buscar_especie, extrair_cry, extrair_stat
 from pokedex.gacha import calcular_raridade_especie
 
 
@@ -50,6 +50,8 @@ class Command(BaseCommand):
                     defesa_especial_base=extrair_stat(dados_pokemon, 'special-defense'),
                     velocidade_base=extrair_stat(dados_pokemon, 'speed'),
                     sprite_url=dados_pokemon['sprites']['front_default'],
+                    cry_url=extrair_cry(dados_pokemon),
+                    experiencia_base=dados_pokemon.get('base_experience'),
                     capture_rate=capture_rate,
                     is_legendary=is_legendary,
                     is_mythical=is_mythical,

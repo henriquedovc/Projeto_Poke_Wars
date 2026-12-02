@@ -407,3 +407,34 @@
     animation: none;
   }
 }
+
+/* Barra de experiência (XP) do pokémon */
+.pokemon-detail__xp {
+  display: grid;
+  grid-template-columns: auto 132px;
+  align-items: center;
+  gap: 4px 8px;
+}
+.pokemon-detail__xp-label {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  color: var(--blue);
+}
+.pokemon-detail__xp-bar {
+  display: block;
+  height: 10px;
+  border: 2px solid var(--ink);
+  background: var(--paper-deep);
+}
+.pokemon-detail__xp-bar span {
+  display: block;
+  width: var(--xp);
+  height: 100%;
+  background: var(--blue);
+}
+.pokemon-detail__xp-text {
+  grid-column: 1 / -1;
+  text-align: right;
+  font-size: 18px;
+  color: var(--ink-soft);
+}

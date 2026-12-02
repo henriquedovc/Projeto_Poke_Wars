@@ -1,0 +1,116 @@
+/*
+ * Tema escuro do site inteiro.
+ *
+ * Este arquivo é carregado por ÚLTIMO no base.html, então ele vence os outros CSS.
+ * 1) Troca os tokens de cor (:root): fundo vira azul-noite, texto e molduras viram
+ *    um bege claro, como as caixas de menu dos jogos retrô à noite.
+ * 2) Corrige os lugares em que uma cor era usada "ao contrário" (ex.: texto escuro
+ *    sobre botão amarelo), usando --on-accent para texto em cima de cores fortes.
+ * Para voltar ao tema claro, basta tirar o <link> deste arquivo do base.html.
+ */
+
+:root {
+  --paper: #121826;        /* fundo da página */
+  --paper-deep: #1b2335;   /* áreas afundadas (fundo dos sprites, barras) */
+  --surface: #1f2940;      /* painéis e cards */
+  --ink: #e8ead2;          /* texto e molduras */
+  --ink-soft: #a3aec4;     /* texto secundário */
+  --shadow: #04070d;       /* sombra dura dos painéis */
+  --red: #e05a50;
+  --red-deep: #ff8a7d;     /* usado como cor de texto (links, títulos pequenos): mais claro no escuro */
+  --yellow: #f9cf56;
+  --blue: #5ba9c7;
+  --green: #7cc283;
+
+  --night: #0b101b;        /* o mais escuro: cabeçalho, tela de título, carregamento */
+  --on-accent: #141a29;    /* texto e bordas em cima de amarelo, azul e tons pastel */
+  --on-red: #fff8e6;       /* texto em cima de vermelho */
+  color-scheme: dark;
+}
+
+body {
+  background-image:
+    linear-gradient(transparent 95%, rgb(232 234 210 / 4%) 95%),
+    linear-gradient(90deg, transparent 95%, rgb(232 234 210 / 4%) 95%);
+}
+
+::selection { color: var(--on-accent); }
+
+/* ---------- cabeçalho, carregamento ---------- */
+
+.site-header { background: var(--night); color: var(--ink); }
+.brand-mark { border-color: var(--ink); background: linear-gradient(var(--red) 0 45%, var(--night) 45% 56%, var(--ink) 56%); }
+.brand-mark:after { background: var(--ink); border-color: var(--night); }
+.sound-toggle { border-color: var(--ink); color: var(--ink); }
+
+.preloader { background: var(--night); color: var(--ink); }
+.preloader__grid { background-image: linear-gradient(var(--ink) 1px, transparent 1px), linear-gradient(90deg, var(--ink) 1px, transparent 1px); }
+.preloader__meter { border-color: var(--ink); }
+.preloader__clash { background: radial-gradient(circle, #fff, #d3e8db 38%, transparent 72%); }
+
+/* ---------- botões, chips, avisos ---------- */
+
+.pixel-btn { border-color: var(--on-accent); box-shadow: 4px 4px 0 var(--shadow); color: var(--on-red); }
+.pixel-btn:hover { box-shadow: 2px 2px 0 var(--shadow); background: #b8403a; }
+.pixel-btn--secondary,
+.pixel-btn--blue { color: var(--on-accent); }
+.pixel-btn--secondary:hover { background: #ffe08a; }
+.pixel-btn--blue:hover { background: #8cc6dc; }
+
+.count-chip { color: var(--on-accent); border-color: var(--on-accent); }
+
+.errorlist li,
+.message-list li { background: #3a2026; color: var(--ink); }
+
+/* ---------- raridades: os chips continuam pastel, com texto escuro ---------- */
+
+.rarity,
+.iv-rarity,
+.pokemon-detail__overall-iv { color: var(--on-accent); border-color: var(--on-accent); }
+
+/* o card do Pokémon fica escuro, só com um leve tom da raridade */
+.poke-card__visual:after { background: rgb(0 0 0 / 35%); }
+.poke-card--raro .poke-card__visual { background: #1c3644; }
+.poke-card--epico .poke-card__visual { background: #2f2445; }
+.poke-card--lendario .poke-card__visual { background: #42341a; }
+
+/* ---------- captura: a pokébola continua vermelha e branca ---------- */
+
+.ball-top,
+.ball-bottom,
+.ball-center { border-color: var(--night); }
+.ball-bottom,
+.ball-center { background: #f1f1e6; }
+.ball-center { box-shadow: inset 0 0 0 5px #cfd2bd; }
+
+/* ---------- detalhe do Pokémon ---------- */
+
+.pokemon-detail__sprite {
+  background:
+    radial-gradient(circle at center, var(--surface) 0 22%, transparent 22.5%),
+    repeating-linear-gradient(0deg, var(--paper-deep) 0 12px, #172031 12px 24px);
+}
+.pokemon-detail__sprite::after { background: rgb(0 0 0 / 35%); }
+.pokemon-detail__type,
+.pokemon-detail__level { color: var(--on-accent); border-color: var(--on-accent); }
+
+/* ---------- batalha ---------- */
+
+.battle-arena {
+  background:
+    radial-gradient(ellipse 14% 7% at 86% 42%, rgb(0 0 0 / 35%) 0 98%, transparent 100%),
+    radial-gradient(ellipse 14% 7% at 14% 92%, rgb(0 0 0 / 35%) 0 98%, transparent 100%),
+    repeating-linear-gradient(0deg, var(--paper-deep) 0 12px, #172031 12px 24px);
+}
+.battle-card { box-shadow: 5px 5px 0 var(--shadow); }
+.battle-hp__label { background: var(--night); }
+.battle-move { box-shadow: 4px 4px 0 var(--shadow); }
+.battle-move:hover { box-shadow: 2px 2px 0 var(--shadow); }
+
+/* ---------- tela de início ---------- */
+
+.title-screen { background-color: var(--night); color: var(--ink); }
+.title-screen__logo { text-shadow: 3px 3px 0 #8f2f2b, 6px 6px 0 #8f2f2b, 9px 9px 0 #000; }
+.title-screen__logo span:last-child { color: var(--on-red); }
+.dialog-box { outline-color: var(--surface); }
+.route__marker { color: var(--on-accent); border-color: var(--on-accent); }

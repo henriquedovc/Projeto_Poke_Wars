@@ -1,3 +1,105 @@
+"""
+Batalhas salvas no banco.
+
+Por que no banco e não na sessão: a batalha é por turnos via HTTP, então o estado
+(HP, turno atual, golpe escolhido) precisa sobreviver entre um clique e outro.
+Salvando aqui, a batalha continua se o jogador fechar a aba, e o mesmo formato
+serve para batalhas entre jogadores no futuro (cada jogador escolhe o golpe
+na própria tela, e o turno só é resolvido quando todo mundo escolheu).
+
+Estrutura:
+    Battle             -> a batalha em si (modo, situação, turno, lado vencedor)
+    BattleParticipant  -> cada pokemon na batalha: lado 1 ou 2, dono (ou nenhum,
+                          se for selvagem/IA), HP atual e o golpe escolhido no turno
+    BattleAction       -> histórico: um registro por golpe usado em cada turno
+"""
 from django.db import models
 
-# Create your models here.
+from jogadores.models import PerfilJogador
+from pokedex.models import EspeciePokemon, Move, PokemonCapturado
+
+
+class Battle(models.Model):
+    MODE_CHOICES = [
+        ('wild', 'Selvagem'),
+        ('pvp', 'Jogador x Jogador'),
+    ]
+    STATUS_CHOICES = [
+        ('active', 'Em andamento'),
+        ('finished', 'Finalizada'),
+        ('fled', 'Fugiu'),
+    ]
+
+    mode = models.CharField(max_length=10, choices=MODE_CHOICES, default='wild')
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='active')
+    turn = models.PositiveIntegerField(default=1)            # turno que está sendo jogado agora
+    winner_side = models.PositiveSmallIntegerField(null=True, blank=True)  # 1, 2 ou vazio
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Batalha #{self.pk} ({self.get_mode_display()}, {self.get_status_display()})"
+
+
+class BattleParticipant(models.Model):
+    """
+    Um pokemon dentro da batalha.
+    - Pokemon do jogador: preenche player + captured_pokemon.
+    - Pokemon selvagem: player e captured_pokemon ficam vazios; usa species + level + ivs.
+    position existe para o 2v2 no futuro (posição 1 e 2 do mesmo lado).
+    """
+    battle = models.ForeignKey(Battle, on_delete=models.CASCADE, related_name='participants')
+    side = models.PositiveSmallIntegerField()                 # 1 ou 2
+    position = models.PositiveSmallIntegerField(default=1)
+
+    player = models.ForeignKey(PerfilJogador, on_delete=models.CASCADE,
+                               null=True, blank=True, related_name='battle_participations')
+    captured_pokemon = models.ForeignKey(PokemonCapturado, on_delete=models.SET_NULL,
+                                         null=True, blank=True)
+
+    species = models.ForeignKey(EspeciePokemon, on_delete=models.CASCADE)
+    level = models.PositiveSmallIntegerField()
+    ivs = models.JSONField(default=dict)   # mesmas chaves do PokemonCapturado: iv_hp, iv_ataque...
+
+    current_hp = models.PositiveIntegerField()
+
+    # Preenchidos quando a batalha termina (só para pokemons de jogadores)
+    xp_gained = models.PositiveIntegerField(default=0)
+    level_before = models.PositiveSmallIntegerField(null=True, blank=True)
+    level_after = models.PositiveSmallIntegerField(null=True, blank=True)
+    chosen_move = models.ForeignKey(Move, on_delete=models.SET_NULL,
+                                    null=True, blank=True, related_name='+')
+
+    class Meta:
+        unique_together = ('battle', 'side', 'position')
+
+    @property
+    def is_ai(self):
+        """Sem dono = controlado pelo computador (pokemon selvagem)."""
+        return self.player_id is None
+
+    def __str__(self):
+        return f"Lado {self.side}: {self.species.nome} Nv.{self.level} ({self.current_hp} HP)"
+
+
+class BattleAction(models.Model):
+    """Um golpe usado em um turno, na ordem em que aconteceu. Serve de histórico/log."""
+    battle = models.ForeignKey(Battle, on_delete=models.CASCADE, related_name='actions')
+    turn = models.PositiveIntegerField()
+    order = models.PositiveSmallIntegerField()   # 1 = agiu primeiro no turno
+    attacker = models.ForeignKey(BattleParticipant, on_delete=models.CASCADE, related_name='+')
+    target = models.ForeignKey(BattleParticipant, on_delete=models.CASCADE, related_name='+')
+    move = models.ForeignKey(Move, on_delete=models.SET_NULL, null=True, blank=True)
+    move_name = models.CharField(max_length=100)   # guarda o nome mesmo se for Struggle (sem Move no banco)
+
+    hit = models.BooleanField()
+    damage = models.PositiveIntegerField(default=0)
+    critical = models.BooleanField(default=False)
+    effectiveness = models.FloatField(default=1.0)
+    target_hp_after = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ['turn', 'order']
+
+    def __str__(self):
+        return f"T{self.turn}: {self.move_name} causou {self.damage}"

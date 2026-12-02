@@ -25,6 +25,9 @@ class EspeciePokemon(models.Model):
     velocidade_base = models.IntegerField()
 
     sprite_url = models.URLField(blank=True, null=True)
+    cry_url = models.URLField(blank=True, null=True)   # áudio .ogg do grito, preenchido por popular_cries
+    # XP que essa espécie dá ao ser derrotada (base_experience da PokeAPI), preenchido por popular_experiencia
+    experiencia_base = models.IntegerField(blank=True, null=True)
 
     # Dados da PokeAPI usados para calcular a raridade da espécie
     capture_rate = models.IntegerField(default=255)  # 0 (difícil) a 255 (fácil)
@@ -41,6 +44,7 @@ class PokemonCapturado(models.Model):
     especie = models.ForeignKey(EspeciePokemon, on_delete=models.CASCADE)
     apelido = models.CharField(max_length=100, blank=True, null=True)
     nivel = models.IntegerField(default=1)
+    experiencia = models.PositiveIntegerField(default=0)   # XP total acumulado (ver battles/experience.py)
     data_captura = models.DateTimeField(auto_now_add=True)
     movimentos_atuais = models.ManyToManyField('Move', blank=True)
 
