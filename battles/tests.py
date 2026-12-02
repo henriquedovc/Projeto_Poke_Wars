@@ -15,7 +15,7 @@ from pokedex.models import EspecieMovimento, EspeciePokemon, Move
 from .battle import STRUGGLE, choose_best_move, run_turn, simulate_battle, turn_order
 from .combatant import BattleMove, Combatant, combatant_from_species
 from .models import Battle
-from .damage import check_hit, use_move
+from .damage import check_hit, effective_stat, use_move
 from .stats import calculate_hp, calculate_stat
 from .type_chart import get_stab, get_type_multiplier
 
@@ -60,9 +60,9 @@ def make_combatant(types, attack=100, defense=100, sp_attack=100,
 
 
 def make_move(type='normal', category='fisico', power=80, accuracy=100,
-              priority=0, name='golpe-teste'):
+              priority=0, name='golpe-teste', **efeitos):
     return BattleMove(name=name, type=type, category=category,
-                      power=power, accuracy=accuracy, priority=priority)
+                      power=power, accuracy=accuracy, priority=priority, **efeitos)
 
 
 class TypeChartTests(SimpleTestCase):
@@ -609,3 +609,279 @@ class ExperienceBattleTests(BattleServiceTests):
         flee(battle, self.perfil)
         self.meu_squirtle.refresh_from_db()
         self.assertEqual(self.meu_squirtle.experiencia, 0)
+
+
+class EvolutionBattleTests(ExperienceBattleTests):
+    """Evolução no fim da batalha (Squirtle nv.30 do jogador; Wartortle evolui no 16)."""
+
+    test_vencer_da_xp_e_salva_no_participante = test_sobe_de_nivel_e_aprende_golpe = None
+    test_tela_mostra_xp_e_nivel = test_fugir_nao_da_xp = None
+
+    def setUp(self):
+        super().setUp()
+        from pokedex.models import Evolucao
+        self.wartortle = EspeciePokemon.objects.create(
+            pokeapi_id=8, nome='wartortle', tipo_primario='water',
+            hp_base=59, ataque_base=63, defesa_base=80,
+            ataque_especial_base=65, defesa_especial_base=80, velocidade_base=58,
+            sprite_url='https://exemplo.com/8.png',
+        )
+        Evolucao.objects.create(especie_origem=self.squirtle, especie_destino=self.wartortle,
+                                gatilho='level-up', nivel_minimo=16)
+
+    def test_evolui_no_fim_da_batalha(self):
+        battle = self._win(self._start(level=5))
+        self.meu_squirtle.refresh_from_db()
+        self.assertEqual(self.meu_squirtle.especie, self.wartortle)
+        self.assertEqual(self.meu_squirtle.iv_ataque, 31)
+        meu = battle.participants.get(side=1)
+        self.assertEqual(meu.evolution[0]['para']['nome'], 'wartortle')
+        self.assertEqual(meu.species, self.squirtle)   # a batalha continua registrando quem lutou
+
+    def test_tela_da_batalha_mostra_evolucao(self):
+        from django.urls import reverse
+        battle = self._win(self._start(level=5))
+        self.client.login(username='ash', password='x')
+        pagina = self.client.get(reverse('battle_detail', args=[battle.pk]))
+        self.assertEqual(pagina.status_code, 200)
+        self.assertContains(pagina, 'squirtle evoluiu para wartortle!')
+        self.assertContains(pagina, 'id="evolution-data"')
+        self.assertContains(pagina, '<strong>squirtle</strong>')   # a ficha da batalha continua a do squirtle
+
+    def test_fugir_nao_evolui(self):
+        from .services import flee
+        battle = self._start()
+        flee(battle, self.perfil)
+        self.meu_squirtle.refresh_from_db()
+        self.assertEqual(self.meu_squirtle.especie, self.squirtle)
+
+
+class PPTests(SimpleTestCase):
+
+    def test_usar_golpe_gasta_pp(self):
+        golpe = make_move(move_id=1, pp=2)
+        atacante = make_combatant(['normal'], moves=[golpe])
+        use_move(atacante, make_combatant(['normal']), golpe, rng=FakeRng())
+        self.assertEqual(atacante.pp_left(golpe), 1)
+
+    def test_sem_pp_a_ia_usa_struggle_e_se_machuca(self):
+        golpe = make_move(move_id=1, pp=1)
+        atacante = make_combatant(['normal'], moves=[golpe])
+        atacante.pp_used = {'1': 1}
+        escolhido = choose_best_move(atacante, make_combatant(['normal']))
+        self.assertIs(escolhido, STRUGGLE)
+        resultado = use_move(atacante, make_combatant(['normal']), escolhido, rng=FakeRng())
+        self.assertEqual(atacante.current_hp, 200 - 50)   # perde 1/4 do HP máximo
+        self.assertIn('se machucou', ' '.join(resultado['messages']))
+
+
+class StatStageTests(SimpleTestCase):
+
+    def test_growl_baixa_o_ataque_do_alvo(self):
+        growl = make_move(category='status', power=None, name='growl', target='all-opponents',
+                          stat_changes=[{'stat': 'attack', 'change': -1}])
+        atacante, alvo = make_combatant(['normal']), make_combatant(['normal'])
+        use_move(atacante, alvo, growl, rng=FakeRng())
+        self.assertEqual(alvo.stages['attack'], -1)
+        self.assertEqual(effective_stat(alvo, 'attack'), 66)   # 100 x 2/3
+
+    def test_swords_dance_aumenta_o_proprio_ataque(self):
+        sd = make_move(category='status', power=None, name='swords-dance', target='user',
+                       stat_changes=[{'stat': 'attack', 'change': 2}])
+        atacante = make_combatant(['normal'])
+        resultado = use_move(atacante, make_combatant(['normal']), sd, rng=FakeRng())
+        self.assertEqual(atacante.stages['attack'], 2)
+        self.assertIn('aumentou muito', ' '.join(resultado['messages']))
+
+    def test_ataque_aumentado_causa_mais_dano(self):
+        atacante, alvo = make_combatant(['fire']), make_combatant(['normal'])
+        atacante.stages = {'attack': 2}
+        resultado = use_move(atacante, alvo, make_move('normal'), rng=FakeRng())
+        self.assertEqual(resultado['damage'], 72)   # ataque 200: ((22*80*200//100)//50+2) = 72
+
+    def test_estagio_nao_passa_de_6(self):
+        sd = make_move(category='status', power=None, name='swords-dance', target='user',
+                       stat_changes=[{'stat': 'attack', 'change': 2}])
+        atacante = make_combatant(['normal'])
+        atacante.stages = {'attack': 6}
+        resultado = use_move(atacante, make_combatant(['normal']), sd, rng=FakeRng())
+        self.assertEqual(atacante.stages['attack'], 6)
+        self.assertIn('não pode subir mais', ' '.join(resultado['messages']))
+
+    def test_close_combat_baixa_a_defesa_de_quem_usa(self):
+        cc = make_move('fighting', name='close-combat', power=120, effect_category='damage-raise',
+                       stat_changes=[{'stat': 'defense', 'change': -1}], stat_chance=100)
+        atacante, alvo = make_combatant(['fighting']), make_combatant(['normal'])
+        use_move(atacante, alvo, cc, rng=FakeRng())
+        self.assertEqual(atacante.stages['defense'], -1)
+        self.assertEqual(alvo.stages.get('defense', 0), 0)
+
+
+class StatusConditionTests(SimpleTestCase):
+
+    def thunder_wave(self):
+        return make_move('electric', category='status', power=None, name='thunder-wave',
+                         target='selected-pokemon', ailment='paralysis')
+
+    def test_paralisia_e_velocidade_pela_metade(self):
+        alvo = make_combatant(['normal'], speed=100)
+        resultado = use_move(make_combatant(['electric']), alvo, self.thunder_wave(), rng=FakeRng())
+        self.assertEqual(alvo.status, 'paralysis')
+        self.assertEqual(effective_stat(alvo, 'speed'), 50)
+        self.assertIn('foi paralisado', ' '.join(resultado['messages']))
+
+    def test_eletrico_nao_paralisa(self):
+        alvo = make_combatant(['electric'])
+        resultado = use_move(make_combatant(['electric']), alvo, self.thunder_wave(), rng=FakeRng())
+        self.assertEqual(alvo.status, '')
+        self.assertIn('Mas falhou', ' '.join(resultado['messages']))
+
+    def test_so_uma_condicao_por_vez(self):
+        alvo = make_combatant(['normal'])
+        alvo.status = 'poison'
+        use_move(make_combatant(['electric']), alvo, self.thunder_wave(), rng=FakeRng())
+        self.assertEqual(alvo.status, 'poison')
+
+    def test_paralisado_as_vezes_nao_age(self):
+        from .damage import can_act
+        pokemon = make_combatant(['normal'])
+        pokemon.status = 'paralysis'
+        self.assertFalse(can_act(pokemon, rng=FakeRng(random_value=0.1))[0])   # 10% < 25%
+        self.assertTrue(can_act(pokemon, rng=FakeRng(random_value=0.9))[0])
+
+    def test_sono_dura_alguns_turnos_e_acorda(self):
+        from .damage import can_act
+        pokemon = make_combatant(['normal'])
+        pokemon.status, pokemon.sleep_turns = 'sleep', 1
+        self.assertFalse(can_act(pokemon, rng=FakeRng())[0])
+        able, frase = can_act(pokemon, rng=FakeRng())
+        self.assertTrue(able)
+        self.assertIn('acordou', frase)
+        self.assertEqual(pokemon.status, '')
+
+    def test_queimadura_corta_dano_fisico_e_tira_hp_no_fim_do_turno(self):
+        from .damage import end_of_turn
+        atacante, alvo = make_combatant(['normal']), make_combatant(['normal'])
+        atacante.status = 'burn'
+        resultado = use_move(atacante, alvo, make_move('normal'), rng=FakeRng())
+        self.assertEqual(resultado['damage'], 27)   # floor(37 x 1,5 STAB x 0,5)
+        dano, _ = end_of_turn(atacante)
+        self.assertEqual(dano, 200 // 16)
+
+    def test_flamethrower_queima_com_chance(self):
+        lanca = make_move('fire', category='especial', power=90, name='flamethrower',
+                          ailment='burn', ailment_chance=10)
+        alvo = make_combatant(['normal'])
+        use_move(make_combatant(['fire']), alvo, lanca, rng=FakeRng(randint_value=50))
+        self.assertEqual(alvo.status, '')        # 50 > 10: não queimou
+        use_move(make_combatant(['fire']), alvo, lanca, rng=FakeRng(randint_value=5))
+        self.assertEqual(alvo.status, 'burn')    # 5 <= 10: queimou
+
+    def test_veneno_no_turno_completo(self):
+        jogador = make_combatant(['normal'], speed=120, name='jogador')
+        selvagem = make_combatant(['normal'], speed=50, name='selvagem')
+        selvagem.status = 'poison'
+        eventos = run_turn(jogador, make_move(power=10), selvagem, make_move(power=10), rng=FakeRng())
+        self.assertEqual(eventos[-1]['kind'], 'residual')
+        self.assertIn('veneno', eventos[-1]['messages'][0])
+
+
+class SpecialDamageTests(SimpleTestCase):
+
+    def test_seismic_toss_tira_o_nivel(self):
+        st = make_move('fighting', power=None, name='seismic-toss')
+        alvo = make_combatant(['normal'])
+        resultado = use_move(make_combatant(['fighting'], level=42), alvo, st, rng=FakeRng())
+        self.assertEqual(resultado['damage'], 42)
+
+    def test_night_shade_nao_pega_em_normal(self):
+        ns = make_move('ghost', category='especial', power=None, name='night-shade')
+        resultado = use_move(make_combatant(['ghost']), make_combatant(['normal']), ns, rng=FakeRng())
+        self.assertEqual(resultado['damage'], 0)
+
+    def test_super_fang_tira_metade(self):
+        sf = make_move(power=None, name='super-fang')
+        alvo = make_combatant(['normal'], hp=150)
+        use_move(make_combatant(['normal']), alvo, sf, rng=FakeRng())
+        self.assertEqual(alvo.current_hp, 75)
+
+    def test_ohko_falha_contra_nivel_maior(self):
+        fissure = make_move('ground', power=None, name='fissure', accuracy=30)
+        resultado = use_move(make_combatant(['ground'], level=20), make_combatant(['normal'], level=50),
+                             fissure, rng=FakeRng())
+        self.assertIn('Mas falhou', ' '.join(resultado['messages']))
+
+    def test_low_kick_usa_poder_60(self):
+        lk = make_move('fighting', power=None, name='low-kick')
+        resultado = use_move(make_combatant(['normal']), make_combatant(['normal']), lk, rng=FakeRng())
+        self.assertEqual(resultado['damage'], 56)   # poder 60: (22*60//50 + 2) = 28, x2 (Lutador contra Normal)
+
+    def test_golpe_de_varios_acertos(self):
+        ds = make_move(power=15, name='double-slap', min_hits=2, max_hits=5)
+        resultado = use_move(make_combatant(['fire']), make_combatant(['normal']), ds, rng=FakeRng())
+        self.assertIn('Acertou 2 vezes', ' '.join(resultado['messages']))   # FakeRng.choice -> primeiro (2)
+
+    def test_dreno_cura_quem_usa(self):
+        md = make_move('grass', category='especial', power=40, name='mega-drain', drain=50)
+        atacante = make_combatant(['grass'])
+        atacante.current_hp = 100
+        resultado = use_move(atacante, make_combatant(['normal']), md, rng=FakeRng())
+        self.assertEqual(atacante.current_hp, 100 + resultado['damage'] // 2)
+
+    def test_recover_cura_metade(self):
+        recover = make_move(category='status', power=None, name='recover', target='user', healing=50)
+        atacante = make_combatant(['normal'])
+        atacante.current_hp = 50
+        use_move(atacante, make_combatant(['normal']), recover, rng=FakeRng())
+        self.assertEqual(atacante.current_hp, 150)
+
+
+class AIStatusMoveTests(SimpleTestCase):
+
+    def test_ia_paralisa_quem_esta_sem_condicao(self):
+        tw = make_move('electric', category='status', power=None, name='thunder-wave',
+                       target='selected-pokemon', ailment='paralysis')
+        fraco = make_move(power=20, name='fraco')
+        ia = make_combatant(['electric'], moves=[fraco, tw])
+        self.assertEqual(choose_best_move(ia, make_combatant(['normal'])).name, 'thunder-wave')
+
+    def test_ia_nao_repete_paralisia(self):
+        tw = make_move('electric', category='status', power=None, name='thunder-wave',
+                       target='selected-pokemon', ailment='paralysis')
+        fraco = make_move(power=20, name='fraco')
+        ia = make_combatant(['electric'], moves=[fraco, tw])
+        alvo = make_combatant(['normal'])
+        alvo.status = 'paralysis'
+        self.assertEqual(choose_best_move(ia, alvo).name, 'fraco')
+
+    def test_ia_cura_com_hp_baixo(self):
+        recover = make_move(category='status', power=None, name='recover', target='user', healing=50)
+        forte = make_move(power=90, name='forte')
+        ia = make_combatant(['normal'], moves=[forte, recover])
+        ia.current_hp = 30
+        self.assertEqual(choose_best_move(ia, make_combatant(['normal'])).name, 'recover')
+
+
+class BattlePersistenceTests(BattleServiceTests):
+    """Condição, atributos e PP continuam salvos entre um turno e outro."""
+
+    test_criar_batalha = test_nao_pode_ter_duas_batalhas_ativas = None
+    test_nao_pode_usar_pokemon_de_outro_jogador = test_turno_salva_hp_e_historico = None
+    test_golpe_que_o_pokemon_nao_conhece = test_batalha_ate_o_fim = test_fugir = None
+
+    def test_pp_e_condicao_salvos(self):
+        from .services import BattleError, choose_move
+        self.water_gun.pp = 1
+        self.water_gun.save()
+        battle = self._start(level=30)
+        selvagem = battle.participants.get(side=2)
+        selvagem.status = 'burn'
+        selvagem.save()
+        choose_move(battle, self.perfil, self.water_gun, rng=FakeRng())
+        meu = battle.participants.get(side=1)
+        self.assertEqual(meu.pp_used, {str(self.water_gun.pk): 1})
+        selvagem.refresh_from_db()
+        self.assertEqual(selvagem.status, 'burn')
+        self.assertTrue(battle.actions.filter(kind='residual').exists())
+        with self.assertRaises(BattleError):   # sem PP
+            choose_move(battle, self.perfil, self.water_gun, rng=FakeRng())

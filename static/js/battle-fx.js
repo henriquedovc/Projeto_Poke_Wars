@@ -208,13 +208,17 @@
     const other = (name) => (name === 'mine' ? 'opponent' : 'mine');
     const logLines = Array.from(document.querySelectorAll('.battle-log p'));
     const buttons = Array.from(document.querySelectorAll('.battle-moves button, .battle-actions button'));
+    const setBothHp = (hp) => {
+      ['mine', 'opponent'].forEach((name) => {
+        if (sides[name] && hp && hp[name] !== null && hp[name] !== undefined) setHp(sides[name], hp[name]);
+      });
+    };
 
     // Volta tudo para como estava ANTES do turno, para animar a partir dali.
-    ['mine', 'opponent'].forEach((name) => {
-      const firstHit = steps.find((step) => other(step.attacker) === name);
-      if (firstHit && sides[name]) setHp(sides[name], firstHit.target_hp_before);
-    });
+    setBothHp(steps[0].hp_before);
     logLines.forEach((line) => line.classList.add('is-hidden'));
+    // trava os botões durante a animação (e lembra quais já estavam travados, ex.: golpe sem PP)
+    const wasDisabled = buttons.map((button) => button.disabled);
     buttons.forEach((button) => { button.disabled = true; });
 
     for (let i = 0; i < steps.length; i++) {
@@ -222,9 +226,24 @@
       const attacker = sides[step.attacker];
       const target = sides[other(step.attacker)];
       if (!attacker || !target) continue;
-      const fx = target.querySelector('.battle-fx');
-
       if (logLines[i]) logLines[i].classList.remove('is-hidden');
+
+      // Não conseguiu agir (dormindo, paralisado...) ou só um aviso (acordou): só o texto
+      if (step.kind === 'cant_move' || step.kind === 'info') {
+        await sleep(900);
+        continue;
+      }
+
+      // Queimadura ou veneno no fim do turno: quem sofre treme e perde HP
+      if (step.kind === 'residual') {
+        playHitSound(false);
+        flash(attacker.querySelector('.battle-sprite'), 'is-hit', 500);
+        setBothHp(step.hp_after);
+        await sleep(900);
+        await faintPause(step);
+        continue;
+      }
+
       flash(attacker.querySelector('.battle-sprite'), 'is-attacking', 350);
       await sleep(220);
 
@@ -234,6 +253,9 @@
         continue;
       }
 
+      // Golpe que mira em quem usa (ex.: Swords Dance): o efeito aparece no próprio atacante
+      const fxSide = step.self_target ? attacker : target;
+      const fx = fxSide.querySelector('.battle-fx');
       if (fx) {
         fx.className = `battle-fx battle-fx--${step.type}`;
         flash(fx, 'is-playing', 900);
@@ -245,19 +267,32 @@
         playHitSound(step.critical);
         flash(target.querySelector('.battle-sprite'), 'is-hit', 500);
         if (step.critical) flash(arena, 'is-critical', 300);
-        setHp(target, step.target_hp_after);
       }
+      setBothHp(step.hp_after);   // dano, dreno, recuo e cura de uma vez
       await sleep(750);
-
-      if (step.target_hp_after === 0) {
-        playFaintSound();
-        await sleep(900);   // tempo para o desmaio aparecer antes de qualquer outra coisa
-      }
+      await faintPause(step);
     }
 
     logLines.forEach((line) => line.classList.remove('is-hidden'));
-    buttons.forEach((button) => { button.disabled = false; });
+    buttons.forEach((button, index) => { button.disabled = wasDisabled[index]; });
   }
 
-  window.BattleFx = { play, playTypeSound };
+  // Se alguém desmaiou nesse passo: som de desmaio e um tempo para ver antes de seguir
+  async function faintPause(step) {
+    const after = step.hp_after || {};
+    const before = step.hp_before || {};
+    const fainted = ['mine', 'opponent'].some((name) => after[name] === 0 && before[name] !== 0);
+    if (fainted) {
+      playFaintSound();
+      await sleep(900);
+    }
+  }
+
+  // finished(): Promise da última animação (o evolution.js espera ela acabar antes de mostrar a evolução)
+  let lastPlay = Promise.resolve();
+  window.BattleFx = {
+    play: () => (lastPlay = play()),
+    playTypeSound,
+    finished: () => lastPlay,
+  };
 })();

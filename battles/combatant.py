@@ -14,6 +14,21 @@ class BattleMove:
     accuracy: int | None   # None = golpe que nunca erra
     priority: int = 0
     move_id: int | None = None   # id do Move no banco (None no Struggle)
+    pp: int = 10
+
+    # Efeitos (vêm do comando popular_efeitos_golpes; ver pokedex/models.py -> Move)
+    target: str = ''              # 'user' = o golpe mira em quem usa (ex.: Swords Dance)
+    effect_category: str = ''     # ex.: 'damage-ailment', 'damage-raise', 'net-good-stats', 'heal'
+    ailment: str = ''             # 'paralysis', 'burn', 'poison', 'sleep', 'freeze'...
+    ailment_chance: int = 0
+    stat_changes: list = field(default_factory=list)   # [{'stat': 'attack', 'change': -1}]
+    stat_chance: int = 0
+    drain: int = 0                # % do dano que volta em HP (negativo = recuo)
+    healing: int = 0              # % do HP máximo curado
+    flinch_chance: int = 0
+    crit_rate: int = 0
+    min_hits: int | None = None
+    max_hits: int | None = None
 
 
 @dataclass
@@ -30,9 +45,35 @@ class Combatant:
     speed: int
     moves: list = field(default_factory=list)
 
+    # Estado da batalha (salvo no BattleParticipant entre um turno e outro)
+    stages: dict = field(default_factory=dict)    # {'attack': +1, 'defense': -2, ...} de -6 a +6
+    status: str = ''                              # '', 'paralysis', 'burn', 'poison', 'sleep', 'freeze'
+    sleep_turns: int = 0                          # turnos de sono que ainda faltam
+    pp_used: dict = field(default_factory=dict)   # {'<id do Move>': quantos PP já gastou}
+
+    # Só durante o turno (não é salvo)
+    damage_taken: int = 0              # dano recebido neste turno (Counter, Mirror Coat...)
+    damage_taken_category: str = ''
+    flinched: bool = False             # recuou: perde a vez neste turno
+
     @property
     def is_fainted(self):
         return self.current_hp <= 0
+
+    def pp_left(self, move):
+        """PP que ainda sobra desse golpe (None no Struggle, que não gasta PP)."""
+        if move.move_id is None:
+            return None
+        return max(0, move.pp - self.pp_used.get(str(move.move_id), 0))
+
+    def usable_moves(self):
+        """Golpes que ainda têm PP."""
+        return [m for m in self.moves if self.pp_left(m) != 0]
+
+    def spend_pp(self, move):
+        if move.move_id is not None:
+            key = str(move.move_id)
+            self.pp_used[key] = self.pp_used.get(key, 0) + 1
 
 
 def _to_battle_move(move):
@@ -45,6 +86,19 @@ def _to_battle_move(move):
         accuracy=move.precisao,
         priority=move.prioridade,
         move_id=move.pk,
+        pp=move.pp,
+        target=move.alvo,
+        effect_category=move.categoria_efeito,
+        ailment='' if move.efeito_status == 'none' else move.efeito_status,
+        ailment_chance=move.chance_status,
+        stat_changes=list(move.mudancas_atributo or []),
+        stat_chance=move.chance_atributo,
+        drain=move.dreno,
+        healing=move.cura,
+        flinch_chance=move.chance_recuo,
+        crit_rate=move.taxa_critico,
+        min_hits=move.min_golpes,
+        max_hits=move.max_golpes,
     )
 
 

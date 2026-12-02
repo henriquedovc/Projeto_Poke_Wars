@@ -77,8 +77,55 @@ class Move(models.Model):
     pp = models.IntegerField(default=10)
     prioridade = models.IntegerField(default=0)              # usado depois pra ordem de turno
 
+    # ---- Efeitos do golpe (preenchidos pelo comando popular_efeitos_golpes, campo "meta" da PokeAPI) ----
+    efeitos_importados = models.BooleanField(default=False)   # o comando já passou por este golpe?
+    alvo = models.CharField(max_length=40, blank=True, default='')            # ex.: 'user', 'selected-pokemon'
+    categoria_efeito = models.CharField(max_length=40, blank=True, default='')  # ex.: 'damage+ailment', 'net-good-stats'
+    efeito_status = models.CharField(max_length=30, blank=True, default='')   # ex.: 'paralysis', 'burn', 'sleep'
+    chance_status = models.PositiveSmallIntegerField(default=0)    # % de causar o efeito (0 = sempre, em golpe de status)
+    mudancas_atributo = models.JSONField(default=list, blank=True)  # ex.: [{"stat": "attack", "change": -1}]
+    chance_atributo = models.PositiveSmallIntegerField(default=0)  # % de mudar atributo (0 = sempre, em golpe de status)
+    dreno = models.SmallIntegerField(default=0)          # % do dano que volta como HP (negativo = dano de recuo)
+    cura = models.SmallIntegerField(default=0)           # % do HP máximo que o golpe cura (ex.: Recover = 50)
+    chance_recuo = models.PositiveSmallIntegerField(default=0)   # % de o alvo "recuar" e perder a vez (flinch)
+    taxa_critico = models.PositiveSmallIntegerField(default=0)   # 0 = normal, 1+ = crítico mais fácil
+    min_golpes = models.PositiveSmallIntegerField(null=True, blank=True)  # golpes que acertam várias vezes
+    max_golpes = models.PositiveSmallIntegerField(null=True, blank=True)
+
     def __str__(self):
         return self.nome
+
+
+class Evolucao(models.Model):
+    """
+    Uma seta da cadeia de evolução da PokeAPI: especie_origem evolui para especie_destino.
+    Preenchido pelo comando popular_evolucoes. As regras de quando evoluir ficam em
+    pokedex/evolution.py.
+    """
+    GATILHO_CHOICES = [
+        ('level-up', 'Subir de nível'),
+        ('use-item', 'Usar item'),
+        ('trade', 'Troca'),
+        ('shed', 'Muda (Shedinja)'),
+        ('other', 'Outro'),
+    ]
+
+    especie_origem = models.ForeignKey(EspeciePokemon, on_delete=models.CASCADE, related_name='evolucoes_seguintes')
+    especie_destino = models.ForeignKey(EspeciePokemon, on_delete=models.CASCADE, related_name='evolucoes_anteriores')
+    gatilho = models.CharField(max_length=20, choices=GATILHO_CHOICES)
+    nivel_minimo = models.PositiveSmallIntegerField(null=True, blank=True)   # só nas evoluções por nível
+    item = models.CharField(max_length=60, blank=True, default='')            # ex.: 'water-stone' (gatilho use-item)
+    # Condições extras do jogo oficial, guardadas como vieram (amizade, horário, golpe conhecido...).
+    # Ex.: {"min_happiness": 220, "time_of_day": "day"}
+    condicoes = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        unique_together = ('especie_origem', 'especie_destino')
+        verbose_name = 'evolução'
+        verbose_name_plural = 'evoluções'
+
+    def __str__(self):
+        return f"{self.especie_origem.nome} -> {self.especie_destino.nome} ({self.gatilho})"
 
 
 class EspecieMovimento(models.Model):

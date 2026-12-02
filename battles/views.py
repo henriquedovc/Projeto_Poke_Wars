@@ -7,13 +7,21 @@ from django.views.decorators.http import require_POST
 
 from pokedex.models import EspeciePokemon, Move, PokemonCapturado
 
+from .damage import SELF_TARGETS
 from .models import Battle
 from .services import BattleError, choose_move, flee, start_wild_battle, to_combatant
+from .variable_power import is_special_damage_move
 
 # O selvagem aparece num nível parecido com o do seu pokemon: de 2 abaixo até 1 acima.
 WILD_LEVEL_RANGE = (-2, 1)
 
 CATEGORY_LABELS = {'fisico': 'Físico', 'especial': 'Especial', 'status': 'Status'}
+# Etiqueta curta de condição, como nos jogos
+STATUS_LABELS = {'paralysis': 'PAR', 'burn': 'QUE', 'poison': 'ENV', 'sleep': 'DOR', 'freeze': 'CON'}
+STAGE_LABELS = {
+    'attack': 'Atq', 'defense': 'Def', 'special-attack': 'Atq Esp', 'special-defense': 'Def Esp',
+    'speed': 'Vel', 'accuracy': 'Prec', 'evasion': 'Eva',
+}
 
 
 def _active_battle(perfil):
@@ -67,18 +75,19 @@ def battle_detail(request, battle_id):
     opponent_combatant = to_combatant(opponent)
 
     moves = []
-    move_ids = [m.move_id for m in my_combatant.moves if m.move_id]
-    db_moves = Move.objects.in_bulk(move_ids)
     for battle_move in my_combatant.moves:
         moves.append({
             'id': battle_move.move_id,
             'name': battle_move.name.replace('-', ' '),
             'type': battle_move.type,
             'category': CATEGORY_LABELS.get(battle_move.category, battle_move.category),
-            'power': battle_move.power or '—',
+            'power': battle_move.power or ('varia' if is_special_damage_move(battle_move) else '—'),
             'accuracy': battle_move.accuracy or '—',
-            'pp': db_moves[battle_move.move_id].pp if battle_move.move_id in db_moves else '—',
+            'pp_left': my_combatant.pp_left(battle_move),
+            'pp': battle_move.pp,
         })
+    # Sem PP em nenhum golpe (ou sem golpes): só resta o Struggle
+    only_struggle = not my_combatant.usable_moves()
 
     # Mostra o que aconteceu no último turno jogado
     last_turn = battle.turn if battle.status != 'active' else battle.turn - 1
@@ -90,9 +99,14 @@ def battle_detail(request, battle_id):
         'mine': _side_context(mine, my_combatant),
         'opponent': _side_context(opponent, opponent_combatant),
         'moves': moves,
+        'only_struggle': only_struggle,
         'log': [_describe(action, mine) for action in last_actions],
         'last_turn': last_turn,
         'turn_animation': [_animation_step(action, mine) for action in last_actions],
+        # Evolução no fim da batalha (lista de passos; vazia = não evoluiu)
+        'evolution': mine.evolution,
+        'evolution_key': f'batalha-{battle.pk}',
+        'evolution_name': mine.captured_pokemon.apelido if mine.captured_pokemon else '',
     })
 
 
@@ -117,29 +131,47 @@ def _side_context(participant, combatant):
         'xp_gained': participant.xp_gained,
         'level_up': (participant.level_after or 0) > (participant.level_before or 0),
         'level_after': participant.level_after,
+        'status': participant.status,
+        'status_label': STATUS_LABELS.get(participant.status, ''),
+        'stages': [
+            {'label': STAGE_LABELS[stat], 'value': value}
+            for stat, value in (participant.stat_stages or {}).items()
+            if value and stat in STAGE_LABELS
+        ],
     }
 
 
 def _animation_step(action, mine):
-    """Dados que o battle-fx.js usa para animar o golpe e tocar o som do tipo."""
+    """Dados que o battle-fx.js usa para animar a ação e tocar o som do tipo."""
+    side_of_attacker = 'mine' if action.attacker_id == mine.pk else 'opponent'
+    move = action.move
+    hp_before = action.hp_before or [None, None]
+    hp_after = action.hp_after or [None, None]
     return {
-        'attacker': 'mine' if action.attacker_id == mine.pk else 'opponent',
-        'type': action.move.tipo if action.move else 'normal',   # Struggle não tem Move: conta como normal
+        'kind': action.kind,
+        'attacker': side_of_attacker,
+        'type': move.tipo if move else 'normal',   # Struggle não tem Move: conta como normal
+        'status_move': bool(move and move.categoria == 'status'),
+        'self_target': bool(move and move.alvo in SELF_TARGETS),
         'hit': action.hit,
         'damage': action.damage,
         'critical': action.critical,
         'effectiveness': action.effectiveness,
-        'target_hp_before': action.target_hp_after + action.damage,
-        'target_hp_after': action.target_hp_after,
+        # HP dos dois lados antes e depois (lado 1 = meu, lado 2 = oponente)
+        'hp_before': {'mine': hp_before[0], 'opponent': hp_before[1]},
+        'hp_after': {'mine': hp_after[0], 'opponent': hp_after[1]},
     }
 
 
 def _describe(action, mine):
     """Transforma um BattleAction numa frase para o jogador ler."""
+    if action.kind != 'move':
+        # 'cant_move', 'info' e 'residual' já vêm com a frase pronta
+        return ' '.join(_with_prefix(m, action, mine) for m in action.messages)
+
     attacker = action.attacker
-    who = attacker.captured_pokemon.apelido if attacker.captured_pokemon and attacker.captured_pokemon.apelido else attacker.species.nome
     prefix = '' if attacker.pk == mine.pk else 'O selvagem '
-    lines = [f"{prefix}{who} usou {action.move_name.replace('-', ' ')}!"]
+    lines = [f"{prefix}{_name(attacker)} usou {action.move_name.replace('-', ' ')}!"]
     if not action.hit:
         lines.append("Mas errou!")
     elif action.effectiveness == 0:
@@ -152,9 +184,24 @@ def _describe(action, mine):
         elif action.effectiveness < 1:
             lines.append("Não é muito efetivo...")
         lines.append(f"Causou {action.damage} de dano.")
+    lines.extend(action.messages)
     if action.target_hp_after == 0:
         lines.append("O alvo desmaiou!")
+    elif action.hp_after and action.hp_after[0 if attacker.side == 1 else 1] == 0:
+        lines.append(f"{_name(attacker)} desmaiou!")
     return ' '.join(lines)
+
+
+def _name(participant):
+    captured = participant.captured_pokemon
+    return captured.apelido if captured and captured.apelido else participant.species.nome
+
+
+def _with_prefix(message, action, mine):
+    """Nas frases prontas, deixa claro quando é o pokemon selvagem."""
+    if action.attacker_id != mine.pk and message.startswith(_name(action.attacker)):
+        return 'O selvagem ' + message
+    return message
 
 
 @login_required

@@ -16,6 +16,7 @@ from jogadores.models import PerfilJogador
 from .gacha import FAIXAS_RARIDADE_IV, calcular_raridade_de_iv, calcular_raridade_geral
 from .models import EspeciePokemon, PokemonCapturado
 from .services import capturar_pokemon
+from .evolution import evoluir, evolucoes_possiveis, proxima_evolucao
 
 
 CAPTURE_COOLDOWN_SECONDS = 8
@@ -259,8 +260,17 @@ def pokemon_detail(request, captura_id):
 	media_ivs = f"{sum(ivs.values()) / len(ivs):.1f}".replace('.', ',')
 	raridade_iv_geral = calcular_raridade_geral(ivs)
 
+	evolucoes = evolucoes_possiveis(captura.especie)
+	for opcao in evolucoes:
+		opcao['faltam'] = max(0, opcao['nivel'] - captura.nivel)
+
 	return render(request, 'pokedex/pokemon_detail.html', {
 		'captura': captura,
+		'evolucoes': evolucoes,
+		'pode_evoluir': proxima_evolucao(captura) is not None,
+		# Momento da evolução: aparece uma vez, logo depois de evoluir por aqui (ver evolve_pokemon)
+		'evolution': request.session.pop(_chave_evolucao(captura), None),
+		'evolution_key': f'detalhe-{captura.pk}-{captura.evolucoes}',
 		'atributos': atributos_calculados,
 		'nome_exibido': captura.apelido or captura.especie.nome,
 		'xp': xp_progress(captura),
@@ -268,3 +278,29 @@ def pokemon_detail(request, captura_id):
 		'raridade_iv_geral': raridade_iv_geral,
 		'raridade_iv_geral_label': dict(EspeciePokemon.RARIDADE_CHOICES)[raridade_iv_geral],
 	})
+
+
+def _chave_evolucao(captura):
+	return f'evolucao_pendente_{captura.pk}'
+
+
+@login_required
+@require_POST
+def evolve_pokemon(request, captura_id):
+	"""
+	Botão EVOLUIR da ficha. Normalmente a evolução acontece sozinha no fim da batalha;
+	o botão serve para pokemons que já tinham o nível antes do sistema de evolução
+	(ou que tiveram o nível mudado no admin).
+	"""
+	from battles.models import Battle
+
+	captura = get_object_or_404(PokemonCapturado, pk=captura_id, jogador__usuario=request.user)
+	if Battle.objects.filter(status='active', participants__captured_pokemon=captura).exists():
+		messages.error(request, 'Termine a batalha em andamento antes de evoluir.')
+	else:
+		passos = evoluir(captura)
+		if passos:
+			request.session[_chave_evolucao(captura)] = passos
+		else:
+			messages.info(request, 'Este pokémon ainda não pode evoluir.')
+	return redirect('pokemon_detail', captura_id=captura.pk)

@@ -1,0 +1,188 @@
+/* Evolução: momento animado (templates/_evolution_moment.html + static/js/evolution.js)
+   e a lista "Próxima evolução" na ficha do pokémon. */
+
+.evolution-moment {
+  position: fixed;
+  z-index: 900;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(4 7 13 / 78%);
+}
+
+.evolution-moment[hidden] { display: none; }
+
+.evolution-moment__panel {
+  width: min(460px, 100%);
+  padding: 24px;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.evolution-moment__title {
+  margin: 0;
+  min-height: 3.4em;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.evolution-moment__stage {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  display: grid;
+  place-items: center;
+  background: var(--paper-deep);
+  border: 4px solid var(--ink);
+  overflow: hidden;
+}
+
+.evolution-moment__glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(circle, #fffbe0 0 20%, rgb(249 207 86 / 55%) 45%, transparent 72%);
+}
+
+.evolution-moment__sprite {
+  position: absolute;
+  width: 160px;
+  height: 160px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.evolution-moment__sprite--to { opacity: 0; }
+
+/* Durante a evolução: os dois viram silhuetas brancas e se alternam cada vez mais rápido */
+.evolution-moment__stage.is-evolving .evolution-moment__sprite {
+  filter: brightness(0) invert(1) drop-shadow(0 0 6px #fff);
+}
+.evolution-moment__stage.is-evolving .evolution-moment__sprite--from { animation: evo-from 4s linear forwards; }
+.evolution-moment__stage.is-evolving .evolution-moment__sprite--to { animation: evo-to 4s linear forwards; }
+.evolution-moment__stage.is-evolving .evolution-moment__glow { animation: evo-glow 4s ease-in forwards; }
+
+/* Pronto: a forma nova aparece com as cores normais */
+.evolution-moment__stage.is-done .evolution-moment__sprite--from { opacity: 0; }
+.evolution-moment__stage.is-done .evolution-moment__sprite--to { opacity: 1; animation: evo-pop .6s ease-out; }
+.evolution-moment__stage.is-done .evolution-moment__glow { animation: evo-flash .8s ease-out; }
+
+.evolution-moment__moves {
+  margin: 0;
+  min-height: 1.2em;
+  color: var(--ink-soft);
+  font-size: 22px;
+  line-height: 1.15;
+}
+
+@keyframes evo-from {
+  0%, 22% { opacity: 1; transform: scale(1); }
+  23%, 34% { opacity: 0; transform: scale(.9); }
+  35%, 48% { opacity: 1; transform: scale(1); }
+  49%, 57% { opacity: 0; }
+  58%, 66% { opacity: 1; }
+  67%, 72% { opacity: 0; }
+  73%, 78% { opacity: 1; }
+  79%, 82% { opacity: 0; }
+  83%, 86% { opacity: 1; }
+  87%, 89% { opacity: 0; }
+  90%, 92% { opacity: 1; }
+  93%, 100% { opacity: 0; }
+}
+
+@keyframes evo-to {
+  0%, 22% { opacity: 0; transform: scale(1.15); }
+  23%, 34% { opacity: 1; transform: scale(1); }
+  35%, 48% { opacity: 0; }
+  49%, 57% { opacity: 1; }
+  58%, 66% { opacity: 0; }
+  67%, 72% { opacity: 1; }
+  73%, 78% { opacity: 0; }
+  79%, 82% { opacity: 1; }
+  83%, 86% { opacity: 0; }
+  87%, 89% { opacity: 1; }
+  90%, 92% { opacity: 0; }
+  93%, 100% { opacity: 1; }
+}
+
+@keyframes evo-glow {
+  0% { opacity: 0; }
+  60% { opacity: .5; }
+  100% { opacity: 1; }
+}
+
+@keyframes evo-flash {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes evo-pop {
+  0% { transform: scale(.7); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evolution-moment__stage .evolution-moment__sprite,
+  .evolution-moment__stage .evolution-moment__glow { animation: none !important; }
+}
+
+/* Mensagem no log da batalha */
+.battle-log__evolution {
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  line-height: 1.9;
+  color: var(--green);
+}
+
+/* Ficha do pokémon: lista de próximas evoluções */
+.pokemon-detail__evolutions {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.evolution-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 2px dashed var(--paper-deep);
+}
+
+.evolution-option.is-ready {
+  border: 2px solid var(--green);
+  background: rgb(110 170 114 / 12%);
+}
+
+.evolution-option img {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.evolution-option div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.evolution-option strong {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  line-height: 1.7;
+  text-transform: capitalize;
+}
+
+.evolution-option span,
+.evolution-option small {
+  font-size: 19px;
+  line-height: 1.1;
+  color: var(--ink-soft);
+}

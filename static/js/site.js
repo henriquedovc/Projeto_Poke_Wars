@@ -230,6 +230,10 @@
   // O battle-fx.js usa isto para tocar os sons de ataque respeitando o botão de som.
   window.PokeAudio = {
     context: () => (!muted && ensureAudioContext() ? audioContext : null),
+    // Usado pelo evolution.js: toca o cry da espécie nova e depois devolve a música do site.
+    playCry: (url) => playCry(url, () => {
+      if (!onActiveBattlePage()) startBackgroundAudio({ fadeInMs: 1500 });
+    }),
   };
 
   let battleEndingSequence = 0;

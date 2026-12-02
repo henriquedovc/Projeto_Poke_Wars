@@ -127,12 +127,12 @@ Official base-damage formula × modifier (STAB × type effectiveness × random 0
 
 ## 6. Known problems
 
-1. **`battles/combatant,py`** has a comma instead of a dot; rename to `combatant.py` or imports fail.
-2. **Local DB out of sync with code:** `createsuperuser` on the user's PC (local Postgres) failed with NOT NULL column **`boosts_captura`** in `jogadores_perfiljogador`. That column **does not exist** in the zip (`PerfilJogador` has only `usuario`, `data_criacao`). The local DB likely came from another version (probably a reverted "boosts" attempt via VSCode chat, same pattern as `evolucoes`). **Unresolved.** Options: recreate the DB and run `migrate` + both `popular_*` commands, or reconcile/drop the orphan column. Explain options, let the user choose.
-3. No `requirements.txt`, `README.md` or `.env.example`.
+1. ~~`battles/combatant,py` wrong name~~ ✅ renamed to `combatant.py` (2026-12-01).
+2. **Local DB out of sync with code:** `createsuperuser` on the user's PC (local Postgres) failed with NOT NULL column **`boosts_captura`** in `jogadores_perfiljogador`. That column **does not exist** in the zip (`PerfilJogador` has only `usuario`, `data_criacao`). The local DB likely came from another version (probably a reverted "boosts" attempt via VSCode chat, same pattern as `evolucoes`). ✅ Resolved 2026-12-01: the user's PC now has a fresh `pokemon_war` DB (migrate + populate commands run by the user).
+3. ~~No `requirements.txt` / `.env.example`~~ ✅ added. Still no `README.md`.
 4. `ALLOWED_HOSTS = []`; no `STATIC_ROOT` (needed for `collectstatic`; consider WhiteNoise).
 5. Cooldown uses Django's cache — default local-memory cache isn't shared across processes in production; consider DB cache/Redis.
-6. No automated tests; `battles` models/views/admin/tests are empty.
+6. ~~No automated tests~~ ✅ `battles/tests.py` + `pokedex/tests.py` (93 tests, `python manage.py test battles pokedex jogadores`).
 7. Names mix Portuguese (`jogadores`, `pokedex`, `EspeciePokemon`, `movimentos_atuais`) and English (`battles`, `services.py`, `Combatant`). Ask whether to standardize.
 8. VSCode-chat edits caused two migration/column desyncs (`evolucoes`, `boosts_captura`). Recommend frequent Git commits before big changes and checking `makemigrations`/`migrate` at each step.
 
@@ -162,8 +162,8 @@ The current gacha becomes the **wild-Pokémon encounter** system (no longer inst
 ### 7.2 Battle engine (`battles/`)
 Review/test `stats.py`, `damage.py`, `combatant.py`; continue step **6.3 damage engine**; then turn order (speed + move priority), battle loop, wild AI, auto simulation, status moves; finally 1v1/2v2 player battles (turn-based over HTTP).
 
-### 7.3 Leveling/evolution (**paused on purpose**)
-Stats should grow per level and on evolution, but this depends on XP/levels, which depend on battles. Resume after battle/XP exists. `evolucoes` counter already exists.
+### 7.3 Leveling/evolution ✅ done (see changelog)
+Next: when items/shop exist, make stone/trade/friendship evolutions use their real trigger (stored in `Evolucao`) instead of the alternative level.
 
 ### 7.4 Remaining front-end
 Loading screen (Charizard × Blastoise); new pages: inventory/shop, starter choice, team selection, battle screen, active pokelure and coin display.
@@ -181,3 +181,24 @@ Loading screen (Charizard × Blastoise); new pages: inventory/shop, starter choi
 
 ## 9. Useful links
 Django docs (tutorial, Models/QuerySet, Authentication, management commands, testing, deployment checklist): https://docs.djangoproject.com/ · PokeAPI: https://pokeapi.co/docs/v2 · Bulbapedia (damage, stats, IVs, types): https://bulbapedia.bulbagarden.net · Python dataclasses: https://docs.python.org/3/library/dataclasses.html
+
+## 10. Changelog (keep each entry short)
+
+**Working rules (from the user):** changes are made locally in the VS Code folder; the user runs every `git commit` themselves (Claude only says when one is due); the user runs the `popular_*` commands themselves; after each finished task, add a short entry here.
+
+**2026-12-01/02**
+- **Setup:** Python 3.15 (Python Install Manager, not on PATH) → `venv/` in the project; `requirements.txt`, `.env.example`, `.vscode/settings.json`. Fresh DB.
+- **Fixes:** `combatant.py` rename; `popular_movimentos` maps PokeAPI `physical/special` → `fisico/especial` (+ data migration `pokedex/0004`); `site.js` forms posted to the current page (`submitter.formAction` bug) → fixed (also fixed logout/delete); detail page stats added the level twice → now uses `battles/stats.py`.
+- **Battle engine:** `battle.py` (turn order by priority/speed, AI, `run_turn`, `simulate_battle`); battles saved in the DB (`Battle`, `BattleParticipant`, `BattleAction`, PvP-ready: turn resolves when every side has chosen); `services.py` (start wild battle, choose move, flee).
+- **Battle screen:** `/batalha/...` (BATALHAR button on the Pokémon detail page, "Batalha" in the menu); HP bars, 4 moves, turn log; per-type attack animations (CSS) + retro sounds (Web Audio) in `static/js/battle-fx.js`.
+- **Audio:** cries (`EspeciePokemon.cry_url`, command `popular_cries`) on capture and for the enemy at battle start; battle music `static/audio/dpp-trainer.mp3` (volume halved); site music pauses during cries/battle and fades back after the battle ends. Volumes: `ATTACK_VOLUME` (battle-fx.js), `BATTLE_VOLUME` (site.js).
+- **XP/levels:** `battles/experience.py`: XP = base_exp × enemy level / 7 (loser gets 1/3, fleeing 0); "medium fast" curve (level N = N³ XP); level up learns new moves. `PokemonCapturado.experiencia`, `EspeciePokemon.experiencia_base` (command `popular_experiencia`); XP bar on the detail page.
+- **Full moves:** PP + Struggle; stat stages (−6..+6); paralysis/burn/poison/sleep/freeze; drain, recoil, healing, multi-hit, flinch, high crit; the 37 variable-power moves (`battles/variable_power.py`); AI uses status moves. Move effect fields on `Move` (command `popular_efeitos_golpes`). Not yet: confusion, Protect, Leech Seed, 2-turn moves; weight/friendship/items (Low Kick etc. use fixed power).
+- **UI:** home page at `/` (`core/views.py`, `templates/home.html`), Pokédex moved to `/pokedex/`; whole site in a dark theme (`static/css/theme-dark.css`, loaded last).
+- **Populate commands (user runs):** `popular_pokedex`, `popular_movimentos`, `popular_cries`, `popular_experiencia`, `popular_efeitos_golpes`, `popular_evolucoes`.
+
+**2026-12-02 · Evolution**
+- Model `Evolucao` (origin → target, trigger, min level, item, raw conditions JSON), filled by `popular_evolucoes` (PokeAPI evolution chains). Rules in `pokedex/evolution.py`.
+- Level-up evolutions happen at the official level. Item/trade/friendship/other triggers have no system yet → they become level evolutions at level 30 (or previous stage + 10, never before a level sibling, e.g. Slowking = Slowbro's 37). Shedinja ignored. Tyrogue uses Atk vs Def. Several options at the same level (Eevee) → fixed choice per Pokémon (its id).
+- Evolution keeps IVs/IV rarity, level, XP and nickname; stats recalculated from the new species; moves re-equipped from the new learnset; `evolucoes` counter +1; can chain several stages at once.
+- Evolves automatically at battle end (`BattleParticipant.evolution` JSON); EVOLUIR button on the detail page for Pokémon already above the level; detail page lists next evolutions. Animated "evolution moment" (`templates/_evolution_moment.html`, `static/js/evolution.js`, `static/css/evolution.css`) after battle and after the button. Migrations `pokedex/0008`, `battles/0005`.

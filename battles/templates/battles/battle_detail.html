@@ -19,6 +19,7 @@
     <div class="battle-card">
       <div class="battle-card__title"><strong>{{ opponent.name }}</strong><span>NV. {{ opponent.level }}</span></div>
       <div class="battle-card__types">{% for t in opponent.types %}<span class="pokemon-detail__type">{{ t|title }}</span>{% endfor %}</div>
+      <div class="battle-card__effects">{% if opponent.status %}<span class="status-chip status-chip--{{ opponent.status }}">{{ opponent.status_label }}</span>{% endif %}{% for stage in opponent.stages %}<span class="stage-chip{% if stage.value < 0 %} stage-chip--down{% endif %}">{{ stage.label }} {{ stage.value|stringformat:"+d" }}</span>{% endfor %}</div>
       <div class="battle-hp" role="img" aria-label="HP do selvagem: {{ opponent.current_hp }} de {{ opponent.max_hp }}">
         <span class="battle-hp__label">HP</span>
         <span class="battle-hp__bar"><span class="battle-hp__fill battle-hp__fill--{{ opponent.hp_color }}" style="--hp: {{ opponent.hp_percent }}%" data-max-hp="{{ opponent.max_hp }}"></span></span>
@@ -32,6 +33,7 @@
     <div class="battle-card">
       <div class="battle-card__title"><strong>{{ mine.name }}</strong><span>NV. {{ mine.level }}</span></div>
       <div class="battle-card__types">{% for t in mine.types %}<span class="pokemon-detail__type">{{ t|title }}</span>{% endfor %}</div>
+      <div class="battle-card__effects">{% if mine.status %}<span class="status-chip status-chip--{{ mine.status }}">{{ mine.status_label }}</span>{% endif %}{% for stage in mine.stages %}<span class="stage-chip{% if stage.value < 0 %} stage-chip--down{% endif %}">{{ stage.label }} {{ stage.value|stringformat:"+d" }}</span>{% endfor %}</div>
       <div class="battle-hp" role="img" aria-label="Seu HP: {{ mine.current_hp }} de {{ mine.max_hp }}">
         <span class="battle-hp__label">HP</span>
         <span class="battle-hp__bar"><span class="battle-hp__fill battle-hp__fill--{{ mine.hp_color }}" style="--hp: {{ mine.hp_percent }}%" data-max-hp="{{ mine.max_hp }}"></span></span>
@@ -52,6 +54,9 @@
     {% if mine.xp_gained %}
       <p class="battle-log__xp">{{ mine.name }} ganhou {{ mine.xp_gained }} de XP!{% if mine.level_up %} Subiu para o nível {{ mine.level_after }}!{% endif %}</p>
     {% endif %}
+    {% for step in evolution %}
+      <p class="battle-log__evolution">{{ evolution_name|default:step.de.nome }} evoluiu para {{ step.para.nome }}!{% if step.golpes_novos %} Golpes novos: {{ step.golpes_novos|join:', ' }}.{% endif %}</p>
+    {% endfor %}
   {% elif battle.status == 'fled' %}
     <p class="battle-log__result">Você fugiu da batalha.</p>
   {% endif %}
@@ -61,16 +66,20 @@
 <form method="post" action="{% url 'battle_choose_move' battle.pk %}" class="battle-moves" aria-label="Escolha um golpe">
   {% csrf_token %}
   {% for move in moves %}
-    <button class="battle-move battle-move--{{ move.type }}" type="submit" name="move" value="{{ move.id }}">
+    <button class="battle-move battle-move--{{ move.type }}" type="submit" name="move" value="{{ move.id }}"{% if move.pp_left == 0 %} disabled{% endif %}>
       <strong>{{ move.name }}</strong>
       <span>{{ move.type|title }} · {{ move.category }}</span>
       <span>Poder {{ move.power }} · Precisão {{ move.accuracy }}</span>
-    </button>
-  {% empty %}
-    <button class="battle-move" type="submit" name="move" value="">
-      <strong>struggle</strong><span>Sem golpes equipados</span>
+      <span class="battle-move__pp{% if move.pp_left == 0 %} is-empty{% endif %}">PP {{ move.pp_left }}/{{ move.pp }}</span>
     </button>
   {% endfor %}
+  {% if only_struggle %}
+    {# Sem golpes ou sem PP em todos: só sobra o Struggle (que machuca quem usa) #}
+    <button class="battle-move battle-move--normal" type="submit" name="move" value="">
+      <strong>struggle</strong><span>{% if moves %}Acabou o PP de todos os golpes{% else %}Sem golpes equipados{% endif %}</span>
+      <span>Perde 1/4 do HP a cada uso</span>
+    </button>
+  {% endif %}
 </form>
 <form method="post" action="{% url 'battle_flee' battle.pk %}" class="battle-actions">
   {% csrf_token %}
@@ -82,4 +91,5 @@
 </div>
 {% endif %}
 {{ turn_animation|json_script:"battle-turn-animation" }}
+{% include '_evolution_moment.html' %}
 {% endblock %}

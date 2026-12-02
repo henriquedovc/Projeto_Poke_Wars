@@ -20,6 +20,12 @@
       {% csrf_token %}
       <button class="pixel-btn" type="submit">BATALHAR</button>
     </form>
+    {% if pode_evoluir %}
+    <form method="post" action="{% url 'evolve_pokemon' captura.pk %}" class="pokemon-detail__battle-form">
+      {% csrf_token %}
+      <button class="pixel-btn pixel-btn--secondary" type="submit">EVOLUIR</button>
+    </form>
+    {% endif %}
   </div>
 </section>
 <div class="pokemon-detail__layout">
@@ -39,7 +45,24 @@
         <div><dt>Nível</dt><dd>{{ captura.nivel }}</dd></div>
         <div><dt>Capturado em</dt><dd>{{ captura.data_captura|date:'d/m/Y' }}</dd></div>
         <div><dt>Apelido</dt><dd>{{ captura.apelido|default:'Sem apelido' }}</dd></div>
+        {% if captura.evolucoes %}<div><dt>Evoluções</dt><dd>{{ captura.evolucoes }}</dd></div>{% endif %}
       </dl>
+      <div class="pokemon-detail__evolutions">
+        <span class="eyebrow">PRÓXIMA EVOLUÇÃO</span>
+        {% for opcao in evolucoes %}
+        <div class="evolution-option{% if not opcao.faltam %} is-ready{% endif %}">
+          {% if opcao.especie.sprite_url %}<img src="{{ opcao.especie.sprite_url }}" alt="" loading="lazy">{% endif %}
+          <div>
+            <strong>{{ opcao.especie.nome }}</strong>
+            <span>Nv. {{ opcao.nivel }}{% if opcao.faltam %} · faltam {{ opcao.faltam }} níveis{% else %} · pronto para evoluir{% endif %}</span>
+            {% if opcao.alternativa %}<small>Nos jogos: {{ opcao.gatilho_original }}. Aqui: por nível.</small>{% endif %}
+          </div>
+        </div>
+        {% empty %}
+        <p class="pokemon-detail__note">Esta espécie não evolui (ou as evoluções ainda não foram importadas).</p>
+        {% endfor %}
+        {% if evolucoes|length > 1 %}<p class="pokemon-detail__note">Várias evoluções no mesmo nível: a forma depende deste pokémon em particular.</p>{% endif %}
+      </div>
     </div>
   </section>
   <section class="pixel-panel pokemon-detail__stats" aria-labelledby="stats-title">
@@ -57,4 +80,5 @@
     <p class="pokemon-detail__note">Atributos atuais calculados pelo nível e pelos IVs individuais deste Pokémon.</p>
   </section>
 </div>
+{% with evolution_name=captura.apelido %}{% include '_evolution_moment.html' %}{% endwith %}
 {% endblock %}

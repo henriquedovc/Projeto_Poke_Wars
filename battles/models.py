@@ -63,10 +63,19 @@ class BattleParticipant(models.Model):
 
     current_hp = models.PositiveIntegerField()
 
+    # Estado que muda durante a batalha (ver battles/damage.py)
+    stat_stages = models.JSONField(default=dict, blank=True)   # {'attack': 1, 'defense': -1, ...}
+    status = models.CharField(max_length=20, blank=True, default='')   # 'paralysis', 'burn', 'poison', 'sleep', 'freeze'
+    sleep_turns = models.PositiveSmallIntegerField(default=0)
+    pp_used = models.JSONField(default=dict, blank=True)       # {'<id do Move>': PP gastos}
+
     # Preenchidos quando a batalha termina (só para pokemons de jogadores)
     xp_gained = models.PositiveIntegerField(default=0)
     level_before = models.PositiveSmallIntegerField(null=True, blank=True)
     level_after = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Evolução no fim da batalha: lista de passos de pokedex/evolution.py -> evoluir()
+    # (vazia = não evoluiu). Guardada pronta porque a tela mostra a animação a partir dela.
+    evolution = models.JSONField(default=list, blank=True)
     chosen_move = models.ForeignKey(Move, on_delete=models.SET_NULL,
                                     null=True, blank=True, related_name='+')
 
@@ -83,7 +92,18 @@ class BattleParticipant(models.Model):
 
 
 class BattleAction(models.Model):
-    """Um golpe usado em um turno, na ordem em que aconteceu. Serve de histórico/log."""
+    """
+    Uma ação do turno, na ordem em que aconteceu. Serve de histórico/log.
+    kind: 'move' (usou um golpe), 'cant_move' (dormindo, paralisado...),
+    'info' (acordou, descongelou) ou 'residual' (dano de queimadura/veneno no fim do turno).
+    """
+    KIND_CHOICES = [
+        ('move', 'Golpe'),
+        ('cant_move', 'Não conseguiu agir'),
+        ('info', 'Aviso (acordou, descongelou)'),
+        ('residual', 'Dano no fim do turno'),
+    ]
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES, default='move')
     battle = models.ForeignKey(Battle, on_delete=models.CASCADE, related_name='actions')
     turn = models.PositiveIntegerField()
     order = models.PositiveSmallIntegerField()   # 1 = agiu primeiro no turno
@@ -97,6 +117,9 @@ class BattleAction(models.Model):
     critical = models.BooleanField(default=False)
     effectiveness = models.FloatField(default=1.0)
     target_hp_after = models.PositiveIntegerField()
+    messages = models.JSONField(default=list, blank=True)   # frases extras: "foi paralisado!", "o ataque diminuiu!"...
+    hp_before = models.JSONField(default=list, blank=True)  # [HP lado 1, HP lado 2] antes da ação (para a animação)
+    hp_after = models.JSONField(default=list, blank=True)   # [HP lado 1, HP lado 2] depois da ação
 
     class Meta:
         ordering = ['turn', 'order']

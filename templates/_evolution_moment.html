@@ -1,0 +1,22 @@
+{% comment %}
+  Momento da evolução (animação estilo jogos clássicos). Usado na tela de batalha e na ficha do pokémon.
+  Recebe: evolution (lista de passos de pokedex/evolution.py -> evoluir), evolution_key (para não
+  repetir a animação ao recarregar) e evolution_name (apelido, se tiver).
+  Quem anima é o static/js/evolution.js. Sem JavaScript, o texto do resumo continua visível na página.
+{% endcomment %}
+{% if evolution %}
+<div class="evolution-moment" data-evolution data-evolution-key="{{ evolution_key }}" data-evolution-name="{{ evolution_name|default:'' }}" hidden>
+  <div class="evolution-moment__panel pixel-panel" role="dialog" aria-modal="true" aria-labelledby="evolution-title">
+    <span class="eyebrow">EVOLUÇÃO</span>
+    <h2 class="evolution-moment__title" id="evolution-title" data-evolution-title aria-live="polite"></h2>
+    <div class="evolution-moment__stage" data-evolution-stage>
+      <span class="evolution-moment__glow" aria-hidden="true"></span>
+      <img class="evolution-moment__sprite evolution-moment__sprite--from" data-evolution-from alt="">
+      <img class="evolution-moment__sprite evolution-moment__sprite--to" data-evolution-to alt="">
+    </div>
+    <p class="evolution-moment__moves" data-evolution-moves></p>
+    <button class="pixel-btn" type="button" data-evolution-close hidden>CONTINUAR</button>
+  </div>
+</div>
+{{ evolution|json_script:"evolution-data" }}
+{% endif %}

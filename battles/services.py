@@ -15,6 +15,8 @@ import random
 
 from django.db import transaction
 
+from pokedex.evolution import evoluir
+
 from .battle import STRUGGLE, choose_best_move, run_turn
 from .combatant import (IV_PADRAO_SELVAGEM, combatant_from_captured,
                         combatant_from_species)
@@ -67,17 +69,32 @@ def to_combatant(participant):
     """Monta a ficha de batalha (Combatant) a partir do que está salvo no banco."""
     if participant.captured_pokemon is not None:
         combatant = combatant_from_captured(participant.captured_pokemon)
-        if participant.captured_pokemon.nivel != participant.level:
-            # O pokemon subiu de nível no fim desta batalha: a ficha da batalha
-            # continua no nível em que ela começou (status e HP máximo daquele nível).
+        captured = participant.captured_pokemon
+        if captured.nivel != participant.level or captured.especie_id != participant.species_id:
+            # O pokemon subiu de nível (ou evoluiu) no fim desta batalha: a ficha da batalha
+            # continua como ela começou (espécie, status e HP máximo daquele nível).
             same_level = combatant_from_species(participant.species, participant.level, participant.ivs)
-            same_level.name, same_level.moves = combatant.name, combatant.moves
+            same_level.name = captured.apelido or participant.species.nome
+            same_level.moves = combatant.moves
             combatant = same_level
     else:
         combatant = combatant_from_species(participant.species, participant.level, participant.ivs)
-    if participant.pk:   # já existe no banco: usa o HP salvo, não o HP cheio
+    if participant.pk:   # já existe no banco: usa o estado salvo, não o de começo de batalha
         combatant.current_hp = participant.current_hp
+        combatant.stages = dict(participant.stat_stages or {})
+        combatant.status = participant.status
+        combatant.sleep_turns = participant.sleep_turns
+        combatant.pp_used = dict(participant.pp_used or {})
     return combatant
+
+
+def _save_state(participant, combatant):
+    """Guarda no banco o que mudou durante o turno."""
+    participant.current_hp = combatant.current_hp
+    participant.stat_stages = {k: v for k, v in combatant.stages.items() if v}
+    participant.status = combatant.status
+    participant.sleep_turns = combatant.sleep_turns
+    participant.pp_used = combatant.pp_used
 
 
 def _find_battle_move(combatant, move):
@@ -109,10 +126,12 @@ def choose_move(battle, perfil, move, rng=random):
             raise BattleError("Você não está nessa batalha.")
 
         combatant = to_combatant(mine)
-        if move is None and combatant.moves:
+        if move is None and combatant.usable_moves():
             raise BattleError("Escolha um golpe.")
         if move is not None:
-            _find_battle_move(combatant, move)   # só valida; levanta erro se não conhecer
+            battle_move = _find_battle_move(combatant, move)   # levanta erro se não conhecer
+            if combatant.pp_left(battle_move) == 0:
+                raise BattleError(f"{move.nome.replace('-', ' ')} está sem PP.")
         mine.chosen_move = move
         mine.save(update_fields=['chosen_move'])
 
@@ -127,7 +146,8 @@ def choose_move(battle, perfil, move, rng=random):
 
 
 def _has_moves(participant):
-    return bool(to_combatant(participant).moves)
+    """Tem golpe com PP? (sem nenhum, o pokemon usa Struggle e não precisa escolher)"""
+    return bool(to_combatant(participant).usable_moves())
 
 
 def _choose_ai_move(participant, participants, rng):
@@ -149,19 +169,27 @@ def resolve_turn(battle, participants, rng=random):
 
     actions = []
     for order, event in enumerate(events, start=1):
-        attacker, target = (side1, side2) if event['attacker_is_player'] else (side2, side1)
-        used = side1.chosen_move if attacker is side1 else side2.chosen_move
+        attacker = side1 if event['attacker_is_player'] else side2
+        if event['kind'] == 'residual':
+            target = attacker   # queimadura/veneno: o próprio pokemon perde HP
+        else:
+            target = side2 if attacker is side1 else side1
+        used = None
+        if event['kind'] == 'move':
+            used = side1.chosen_move if attacker is side1 else side2.chosen_move
         actions.append(BattleAction.objects.create(
-            battle=battle, turn=battle.turn, order=order,
+            battle=battle, turn=battle.turn, order=order, kind=event['kind'],
             attacker=attacker, target=target, move=used, move_name=event['move'],
             hit=event['hit'], damage=event['damage'], critical=event['critical'],
             effectiveness=event['effectiveness'], target_hp_after=event['target_hp'],
+            messages=event['messages'], hp_before=event['hp_before'], hp_after=event['hp_after'],
         ))
 
-    side1.current_hp, side2.current_hp = c1.current_hp, c2.current_hp
-    for participant in (side1, side2):
+    for participant, combatant in ((side1, c1), (side2, c2)):
+        _save_state(participant, combatant)
         participant.chosen_move = None
-        participant.save(update_fields=['current_hp', 'chosen_move'])
+        participant.save(update_fields=['current_hp', 'stat_stages', 'status', 'sleep_turns',
+                                        'pp_used', 'chosen_move'])
 
     if c2.is_fainted:
         battle.status, battle.winner_side = 'finished', 1
@@ -177,7 +205,7 @@ def resolve_turn(battle, participants, rng=random):
 
 
 def _award_experience(battle, participants):
-    """No fim da batalha, cada pokemon de jogador ganha XP (quem perde ganha menos)."""
+    """No fim da batalha, cada pokemon de jogador ganha XP (quem perde ganha menos) e evolui se puder."""
     for participant in participants:
         if participant.captured_pokemon is None:
             continue   # selvagem não ganha XP
@@ -188,7 +216,8 @@ def _award_experience(battle, participants):
         participant.xp_gained = xp
         participant.level_before = level_before
         participant.level_after = level_after
-        participant.save(update_fields=['xp_gained', 'level_before', 'level_after'])
+        participant.evolution = evoluir(participant.captured_pokemon)
+        participant.save(update_fields=['xp_gained', 'level_before', 'level_after', 'evolution'])
 
 
 def flee(battle, perfil):
