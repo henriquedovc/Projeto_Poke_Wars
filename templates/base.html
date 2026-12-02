@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="{% static 'css/home.css' %}">
   <link rel="stylesheet" href="{% static 'css/shop.css' %}">
   <link rel="stylesheet" href="{% static 'css/starter.css' %}">
+  <link rel="stylesheet" href="{% static 'css/team.css' %}">
   {# Tema escuro: precisa ser o último CSS, porque sobrescreve as cores dos outros #}
   <link rel="stylesheet" href="{% static 'css/theme-dark.css' %}">
   <script>
@@ -64,8 +65,10 @@
           <a href="{% url 'choose_starter' %}">Escolher inicial</a>
         {% elif user.is_authenticated %}
           <a href="{% url 'gacha' %}">Capturar</a>
-          <a href="{% url 'my_pokemons' %}">Meu time</a>
+          <a href="{% url 'my_pokemons' %}">Meus Pokémon</a>
+          <a href="{% url 'team' %}">Equipe</a>
           <a href="{% url 'battle_home' %}">Batalha</a>
+          <a href="{% url 'pokemon_center' %}">Centro</a>
           <a href="{% url 'shop' %}">Loja</a>
         {% endif %}
       </div>

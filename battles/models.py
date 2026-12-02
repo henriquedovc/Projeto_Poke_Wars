@@ -50,7 +50,9 @@ class BattleParticipant(models.Model):
     Um pokemon dentro da batalha.
     - Pokemon do jogador: preenche player + captured_pokemon.
     - Pokemon selvagem: player e captured_pokemon ficam vazios; usa species + level + ivs.
-    position existe para o 2v2 no futuro (posição 1 e 2 do mesmo lado).
+    position: ordem de entrada no lado (1 = começou a batalha, 2 = entrou quando o 1 desmaiou...).
+    active: é quem está em campo agora. Quando o pokemon do jogador desmaia, ele fica
+    active=False e o próximo da equipe entra como um participante novo (fase 4).
     """
     battle = models.ForeignKey(Battle, on_delete=models.CASCADE, related_name='participants')
     side = models.PositiveSmallIntegerField()                 # 1 ou 2
@@ -66,6 +68,7 @@ class BattleParticipant(models.Model):
     ivs = models.JSONField(default=dict)   # mesmas chaves do PokemonCapturado: iv_hp, iv_ataque...
 
     current_hp = models.PositiveIntegerField()
+    active = models.BooleanField(default=True)   # em campo agora (ver docstring)
 
     # Estado que muda durante a batalha (ver battles/damage.py)
     stat_stages = models.JSONField(default=dict, blank=True)   # {'attack': 1, 'defense': -1, ...}
@@ -102,7 +105,8 @@ class BattleAction(models.Model):
     Uma ação do turno, na ordem em que aconteceu. Serve de histórico/log.
     kind: 'move' (usou um golpe), 'cant_move' (dormindo, paralisado...),
     'info' (acordou, descongelou), 'residual' (dano de queimadura/veneno no fim do turno)
-    ou 'capture' (jogou pokébola: hit=True quando capturou; move_name = nome da pokébola).
+    'capture' (jogou pokébola: hit=True quando capturou; move_name = nome da pokébola)
+    ou 'switch' (o pokemon do jogador desmaiou e o próximo da equipe entrou; attacker = quem entrou).
     """
     KIND_CHOICES = [
         ('move', 'Golpe'),
@@ -110,6 +114,7 @@ class BattleAction(models.Model):
         ('info', 'Aviso (acordou, descongelou)'),
         ('residual', 'Dano no fim do turno'),
         ('capture', 'Jogou uma pokébola'),
+        ('switch', 'Próximo da equipe entrou'),
     ]
     kind = models.CharField(max_length=20, choices=KIND_CHOICES, default='move')
     battle = models.ForeignKey(Battle, on_delete=models.CASCADE, related_name='actions')

@@ -57,6 +57,25 @@ class PokemonCapturado(models.Model):
 
     evolucoes = models.PositiveSmallIntegerField(default=0)  # quantas vezes esse pokemon já evoluiu
 
+    # Equipe (fase 4): posição 1 a 6 na ordem de entrada na batalha; vazio = só na coleção.
+    posicao_equipe = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Desmaiado até esse horário (cura grátis no Centro Pokémon). Vazio = pode batalhar.
+    desmaiado_ate = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def desmaiado(self):
+        from django.utils import timezone
+        return self.desmaiado_ate is not None and self.desmaiado_ate > timezone.now()
+
+    @property
+    def minutos_para_cura(self):
+        """Minutos (arredondados para cima) até a cura grátis. 0 = não está desmaiado."""
+        from math import ceil
+        from django.utils import timezone
+        if not self.desmaiado:
+            return 0
+        return ceil((self.desmaiado_ate - timezone.now()).total_seconds() / 60)
+
     def __str__(self):
         nome_exibido = self.apelido if self.apelido else self.especie.nome
         return f"{nome_exibido} (Nv. {self.nivel}) - {self.jogador.usuario.username}"

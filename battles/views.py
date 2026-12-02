@@ -6,7 +6,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from pokedex.gacha import calcular_raridade_geral
-from pokedex.models import EspeciePokemon, Move, PokemonCapturado
+from pokedex.models import EspeciePokemon, Move
+from pokedex.team import next_ready, team
 from shop.models import InventoryItem, Item
 
 from .capture import catch_chance, chance_label
@@ -38,43 +39,54 @@ def battle_home(request):
     battle = _active_battle(request.user.perfiljogador)
     if battle:
         return redirect('battle_detail', battle_id=battle.pk)
-    messages.info(request, "Escolha um pokémon do seu time e clique em BATALHAR para encontrar "
-                           "um selvagem. Na batalha, dá para jogar pokébolas e capturá-lo.")
-    return redirect('my_pokemons')
+    messages.info(request, "Monte sua equipe e clique em BATALHAR para encontrar um selvagem. "
+                           "Na batalha, dá para jogar pokébolas e capturá-lo.")
+    return redirect('team')
 
 
 @login_required
 @require_POST
-def start_wild_battle_view(request, captura_id):
+def start_wild_battle_view(request):
+    """Começa uma batalha selvagem com a equipe: entra o primeiro da ordem que não desmaiou."""
     perfil = request.user.perfiljogador
-    captura = get_object_or_404(PokemonCapturado, pk=captura_id, jogador=perfil)
-
     active = _active_battle(perfil)
     if active:
         messages.info(request, "Você já tem uma batalha em andamento.")
         return redirect('battle_detail', battle_id=active.pk)
 
+    lead = next_ready(perfil)
+    if lead is None:
+        if team(perfil).exists():
+            messages.error(request, "Toda a sua equipe está desmaiada. Cure-a no Centro Pokémon.")
+            return redirect('pokemon_center')
+        messages.error(request, "Sua equipe está vazia. Coloque pelo menos um pokémon nela.")
+        return redirect('team')
+
     wild_species = EspeciePokemon.objects.order_by('?').first()
-    wild_level = max(1, captura.nivel + random.randint(*WILD_LEVEL_RANGE))
+    wild_level = max(1, lead.nivel + random.randint(*WILD_LEVEL_RANGE))
     try:
-        battle = start_wild_battle(perfil, captura, wild_species, wild_level)
+        battle = start_wild_battle(perfil, lead, wild_species, wild_level)
     except BattleError as error:
         messages.error(request, str(error))
-        return redirect('pokemon_detail', captura_id=captura.pk)
+        return redirect('team')
     return redirect('battle_detail', battle_id=battle.pk)
 
 
 def _get_my_battle(request, battle_id):
     """Só deixa abrir batalhas em que o usuário logado participa (senão, 404)."""
-    return get_object_or_404(Battle, pk=battle_id,
-                             participants__player=request.user.perfiljogador)
+    battles = Battle.objects.filter(participants__player=request.user.perfiljogador).distinct()
+    return get_object_or_404(battles, pk=battle_id)
 
 
 @login_required
 def battle_detail(request, battle_id):
     battle = _get_my_battle(request, battle_id)
-    participants = {p.side: p for p in battle.participants.select_related('species', 'captured_pokemon')}
+    all_participants = list(battle.participants.select_related('species', 'captured_pokemon')
+                            .order_by('side', 'position'))
+    participants = {p.side: p for p in all_participants if p.active}
     mine, opponent = participants[1], participants[2]
+    # Pokémon da equipe que entraram antes e desmaiaram nesta batalha
+    benched = [p for p in all_participants if p.side == 1 and not p.active]
 
     my_combatant = to_combatant(mine)
     opponent_combatant = to_combatant(opponent)
@@ -97,7 +109,10 @@ def battle_detail(request, battle_id):
     # Mostra o que aconteceu no último turno jogado
     last_turn = battle.turn if battle.status != 'active' else battle.turn - 1
     last_actions = list(battle.actions.filter(turn=last_turn)
-                        .select_related('attacker__species', 'attacker__captured_pokemon', 'move'))
+                        .select_related('attacker__species', 'attacker__captured_pokemon', 'move',
+                                        'target__species'))
+    turn_animation = [_animation_step(action) for action in last_actions]
+    _add_switch_animation(turn_animation, last_actions, all_participants)
 
     # Pokébolas do inventário, com a chance de captura de cada uma agora
     balls = []
@@ -121,9 +136,11 @@ def battle_detail(request, battle_id):
         'opponent': _side_context(opponent, opponent_combatant),
         'moves': moves,
         'only_struggle': only_struggle,
-        'log': [_describe(action, mine) for action in last_actions],
+        'log': [_describe(action) for action in last_actions],
         'last_turn': last_turn,
-        'turn_animation': [_animation_step(action, mine) for action in last_actions],
+        'turn_animation': turn_animation,
+        'team_results': [_side_context(p, to_combatant(p)) for p in benched],
+        'bench': _bench(request.user.perfiljogador, all_participants, mine),
         # Evolução no fim da batalha (lista de passos; vazia = não evoluiu)
         'evolution': mine.evolution,
         'evolution_key': f'batalha-{battle.pk}',
@@ -163,12 +180,62 @@ def _side_context(participant, combatant):
     }
 
 
-def _animation_step(action, mine):
+def _bench(perfil, all_participants, mine):
+    """Fileira da equipe na tela de batalha: quem está em campo, quem desmaiou, quem espera."""
+    in_battle = {p.captured_pokemon_id for p in all_participants if p.side == 1}
+    bench = []
+    for pokemon in team(perfil):
+        if pokemon.pk == mine.captured_pokemon_id:
+            state = 'em campo'
+        elif pokemon.desmaiado:
+            state = 'desmaiado'
+        elif pokemon.pk in in_battle:
+            state = 'já lutou'
+        else:
+            state = 'pronto'
+        bench.append({'pokemon': pokemon, 'state': state})
+    return bench
+
+
+def _participant_card(participant):
+    """Nome, nível, sprite e HP máximo, para a animação trocar o pokemon na hora certa."""
+    return {
+        'name': _name(participant),
+        'level': participant.level,
+        'sprite': participant.species.sprite_url or '',
+        'alt': participant.species.nome,
+        'max_hp': to_combatant(participant).max_hp,
+    }
+
+
+def _add_switch_animation(steps, actions, all_participants):
+    """
+    Se o pokemon do jogador desmaiou neste turno e o próximo da equipe entrou, a animação
+    começa mostrando quem desmaiou (from) e troca para quem entrou (to) no passo 'switch'.
+    """
+    for step, action in zip(steps, actions):
+        if action.kind != 'switch':
+            continue
+        previous = next((p for p in all_participants
+                         if p.side == 1 and p.position == action.attacker.position - 1), None)
+        if previous is not None:
+            step['from'] = _participant_card(previous)
+        step['to'] = _participant_card(action.attacker)
+
+
+def _animation_step(action):
     """Dados que o battle-fx.js usa para animar a ação e tocar o som do tipo."""
-    side_of_attacker = 'mine' if action.attacker_id == mine.pk else 'opponent'
+    side_of_attacker = 'mine' if action.attacker.side == 1 else 'opponent'
     move = action.move
     hp_before = action.hp_before or [None, None]
     hp_after = action.hp_after or [None, None]
+    if action.kind == 'switch':
+        return {
+            'kind': 'switch',
+            'attacker': 'mine',
+            'hp_before': {'mine': hp_before[0], 'opponent': hp_before[1]},
+            'hp_after': {'mine': hp_after[0], 'opponent': hp_after[1]},
+        }
     if action.kind == 'capture':
         return {
             'kind': 'capture',
@@ -194,14 +261,14 @@ def _animation_step(action, mine):
     }
 
 
-def _describe(action, mine):
+def _describe(action):
     """Transforma um BattleAction numa frase para o jogador ler."""
     if action.kind != 'move':
-        # 'cant_move', 'info' e 'residual' já vêm com a frase pronta
-        return ' '.join(_with_prefix(m, action, mine) for m in action.messages)
+        # 'cant_move', 'info', 'residual', 'capture' e 'switch' já vêm com a frase pronta
+        return ' '.join(_with_prefix(m, action) for m in action.messages)
 
     attacker = action.attacker
-    prefix = '' if attacker.pk == mine.pk else 'O selvagem '
+    prefix = '' if attacker.side == 1 else 'O selvagem '
     lines = [f"{prefix}{_name(attacker)} usou {action.move_name.replace('-', ' ')}!"]
     if not action.hit:
         lines.append("Mas errou!")
@@ -228,9 +295,9 @@ def _name(participant):
     return captured.apelido if captured and captured.apelido else participant.species.nome
 
 
-def _with_prefix(message, action, mine):
+def _with_prefix(message, action):
     """Nas frases prontas, deixa claro quando é o pokemon selvagem."""
-    if action.attacker_id != mine.pk and message.startswith(_name(action.attacker)):
+    if action.attacker.side != 1 and message.startswith(_name(action.attacker)):
         return 'O selvagem ' + message
     return message
 
@@ -258,7 +325,7 @@ def flee_view(request, battle_id):
     except BattleError as error:
         messages.error(request, str(error))
         return redirect('battle_detail', battle_id=battle.pk)
-    return redirect('my_pokemons')
+    return redirect('team')
 
 
 @login_required

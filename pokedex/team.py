@@ -1,0 +1,149 @@
+"""
+Equipe e Centro Pokémon (fase 4 do novo ciclo de jogo, PROJECT_CONTEXT seção 7.1).
+
+Regras:
+- A equipe tem até 6 pokémon. PokemonCapturado.posicao_equipe = ordem de entrada na
+  batalha (1 entra primeiro). Vazio = o pokémon está só na coleção.
+- Na batalha selvagem, quando o pokémon ativo desmaia, entra o próximo da ordem que
+  ainda não desmaiou (battles/services.py). Perder = a equipe inteira desmaiou.
+- Pokémon desmaiado não batalha até ser curado no Centro Pokémon:
+    grátis depois de 10 minutos (desmaiado_ate passa e ele volta sozinho)
+    ou na hora por 20 + 1 moeda por nível.
+- Pokémon novo (inicial, captura com pokébola, gacha) entra na equipe se tiver vaga.
+"""
+from datetime import timedelta
+
+from django.db import transaction
+from django.db.models import Max
+from django.utils import timezone
+
+from shop.economy import ShopError, spend_coins
+
+from .models import PokemonCapturado
+
+TEAM_SIZE = 6
+FREE_HEAL_MINUTES = 10
+HEAL_BASE_COST = 20
+HEAL_COST_PER_LEVEL = 1
+
+
+class TeamError(Exception):
+    """Erro de regra da equipe ou do Centro Pokémon. A view mostra a mensagem."""
+
+
+# ---------- equipe ----------
+
+def team(perfil):
+    """Pokémon da equipe, na ordem de entrada."""
+    return (PokemonCapturado.objects
+            .filter(jogador=perfil, posicao_equipe__isnull=False)
+            .select_related('especie').order_by('posicao_equipe'))
+
+
+def add_to_team(pokemon):
+    """Coloca o pokémon no fim da equipe."""
+    if pokemon.posicao_equipe is not None:
+        raise TeamError('Esse pokémon já está na equipe.')
+    with transaction.atomic():
+        members = PokemonCapturado.objects.select_for_update().filter(
+            jogador_id=pokemon.jogador_id, posicao_equipe__isnull=False)
+        if members.count() >= TEAM_SIZE:
+            raise TeamError(f'A equipe já tem {TEAM_SIZE} pokémon. Tire um antes de colocar outro.')
+        last = members.aggregate(last=Max('posicao_equipe'))['last'] or 0
+        pokemon.posicao_equipe = last + 1
+        pokemon.save(update_fields=['posicao_equipe'])
+
+
+def add_to_team_if_room(pokemon):
+    """Pokémon novo: entra na equipe se tiver vaga (senão, fica só na coleção)."""
+    try:
+        add_to_team(pokemon)
+        return True
+    except TeamError:
+        return False
+
+
+def remove_from_team(pokemon):
+    """Tira o pokémon da equipe e fecha o buraco na ordem."""
+    if pokemon.posicao_equipe is None:
+        raise TeamError('Esse pokémon não está na equipe.')
+    with transaction.atomic():
+        pokemon.posicao_equipe = None
+        pokemon.save(update_fields=['posicao_equipe'])
+        _renumber(pokemon.jogador_id)
+
+
+def move_in_team(pokemon, direction):
+    """Troca o pokémon de lugar com o vizinho: direction -1 = sobe (entra antes), +1 = desce."""
+    if pokemon.posicao_equipe is None:
+        raise TeamError('Esse pokémon não está na equipe.')
+    members = list(team(pokemon.jogador))
+    index = next(i for i, p in enumerate(members) if p.pk == pokemon.pk)
+    other = index + direction
+    if not 0 <= other < len(members):
+        return   # já é o primeiro (ou o último): nada a fazer
+    members[index], members[other] = members[other], members[index]
+    with transaction.atomic():
+        for position, member in enumerate(members, start=1):
+            PokemonCapturado.objects.filter(pk=member.pk).update(posicao_equipe=position)
+    pokemon.refresh_from_db(fields=['posicao_equipe'])
+
+
+def _renumber(player_id):
+    members = (PokemonCapturado.objects
+               .filter(jogador_id=player_id, posicao_equipe__isnull=False)
+               .order_by('posicao_equipe'))
+    for position, member in enumerate(members, start=1):
+        if member.posicao_equipe != position:
+            PokemonCapturado.objects.filter(pk=member.pk).update(posicao_equipe=position)
+
+
+def next_ready(perfil, exclude_ids=()):
+    """Primeiro da equipe que pode batalhar (não desmaiado), pulando os de exclude_ids."""
+    now = timezone.now()
+    for pokemon in team(perfil).exclude(pk__in=list(exclude_ids)):
+        if pokemon.desmaiado_ate is None or pokemon.desmaiado_ate <= now:
+            return pokemon
+    return None
+
+
+# ---------- desmaio e Centro Pokémon ----------
+
+def faint(pokemon, now=None):
+    """Marca o pokémon como desmaiado: fica de fora até a cura (grátis em 10 minutos)."""
+    now = now or timezone.now()
+    pokemon.desmaiado_ate = now + timedelta(minutes=FREE_HEAL_MINUTES)
+    pokemon.save(update_fields=['desmaiado_ate'])
+
+
+def fainted(perfil):
+    """Pokémon do jogador que ainda estão desmaiados (a cura grátis ainda não chegou)."""
+    return (PokemonCapturado.objects
+            .filter(jogador=perfil, desmaiado_ate__gt=timezone.now())
+            .select_related('especie').order_by('posicao_equipe', 'desmaiado_ate'))
+
+
+def heal_cost(pokemon):
+    return HEAL_BASE_COST + HEAL_COST_PER_LEVEL * pokemon.nivel
+
+
+def heal_now(perfil, pokemons):
+    """
+    Cura na hora, pagando 20 + 1 moeda por nível de cada pokémon.
+    Tudo ou nada: se faltar moeda, ninguém é curado. Devolve quanto custou.
+    """
+    pokemons = [p for p in pokemons if p.desmaiado]
+    if not pokemons:
+        raise TeamError('Nenhum pokémon para curar.')
+    if any(p.jogador_id != perfil.pk for p in pokemons):
+        raise TeamError('Esse pokémon não é seu.')
+    total = sum(heal_cost(p) for p in pokemons)
+    with transaction.atomic():
+        try:
+            spend_coins(perfil, total)
+        except ShopError as error:
+            raise TeamError(str(error)) from error
+        PokemonCapturado.objects.filter(pk__in=[p.pk for p in pokemons]).update(desmaiado_ate=None)
+    for pokemon in pokemons:
+        pokemon.desmaiado_ate = None
+    return total

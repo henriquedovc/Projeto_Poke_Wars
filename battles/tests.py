@@ -477,7 +477,9 @@ class BattleViewTests(BattleServiceTests):
 
     def test_comecar_batalha_pelo_detalhe(self):
         from django.urls import reverse
-        resposta = self.client.post(reverse('start_wild_battle', args=[self.meu_squirtle.pk]))
+        from pokedex.team import add_to_team
+        add_to_team(self.meu_squirtle)   # a batalha começa com a equipe (fase 4)
+        resposta = self.client.post(reverse('start_wild_battle'))
         battle = Battle.objects.get()
         self.assertRedirects(resposta, reverse('battle_detail', args=[battle.pk]))
         pagina = self.client.get(reverse('battle_detail', args=[battle.pk]))

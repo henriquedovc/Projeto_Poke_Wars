@@ -8,6 +8,9 @@ Fluxo de uma batalha contra selvagem:
          - a IA escolhe o golpe do selvagem
          - quando todos escolheram, resolve o turno (resolve_turn)
     3. repete o passo 2 até a batalha acabar (status 'finished')
+    Equipe (fase 4): quando o pokemon do jogador desmaia, ele fica desmaiado até ser curado
+    no Centro Pokémon (pokedex/team.py) e o próximo da equipe entra sozinho (_send_next).
+    A batalha só é perdida quando não sobra ninguém da equipe para entrar.
     Em vez de um golpe, o jogador pode jogar uma pokébola (throw_ball): se capturar,
     a batalha acaba (status 'captured'); se falhar, perde a vez e só o selvagem ataca.
 
@@ -22,6 +25,7 @@ from pokedex.evolution import evoluir
 from pokedex.gacha import sortear_ivs
 from pokedex.models import PokemonCapturado
 from pokedex.services import equipar_golpes_iniciais
+from pokedex.team import add_to_team_if_room, faint, next_ready
 from shop.economy import add_coins, battle_coins
 from shop.models import InventoryItem, Item
 
@@ -48,6 +52,8 @@ def start_wild_battle(perfil, captured_pokemon, wild_species, wild_level, wild_i
     """
     if captured_pokemon.jogador_id != perfil.pk:
         raise BattleError("Esse pokemon não é seu.")
+    if captured_pokemon.desmaiado:
+        raise BattleError("Esse pokemon está desmaiado. Cure-o no Centro Pokémon.")
     if Battle.objects.filter(status='active', participants__player=perfil).exists():
         raise BattleError("Você já tem uma batalha em andamento.")
 
@@ -65,10 +71,11 @@ def start_wild_battle(perfil, captured_pokemon, wild_species, wild_level, wild_i
     return battle
 
 
-def _create_participant(battle, side, species, level, ivs, player=None, captured_pokemon=None):
-    participant = BattleParticipant(battle=battle, side=side, species=species, level=level,
-                                    ivs=ivs, player=player, captured_pokemon=captured_pokemon,
-                                    current_hp=0)
+def _create_participant(battle, side, species, level, ivs, player=None, captured_pokemon=None,
+                        position=1):
+    participant = BattleParticipant(battle=battle, side=side, position=position, species=species,
+                                    level=level, ivs=ivs, player=player,
+                                    captured_pokemon=captured_pokemon, current_hp=0)
     participant.current_hp = to_combatant(participant).max_hp   # começa com HP cheio
     participant.save()
     return participant
@@ -131,7 +138,7 @@ def choose_move(battle, perfil, move, rng=random):
         if battle.status != 'active':
             raise BattleError("Essa batalha já terminou.")
 
-        participants = list(battle.participants.select_related('species', 'captured_pokemon'))
+        participants = _active_participants(battle)
         mine = next((p for p in participants if p.player_id == perfil.pk), None)
         if mine is None:
             raise BattleError("Você não está nessa batalha.")
@@ -154,6 +161,15 @@ def choose_move(battle, perfil, move, rng=random):
                for p in participants):
             return []   # PvP: ainda falta o outro jogador
         return resolve_turn(battle, participants, rng)
+
+
+def _active_participants(battle):
+    """Quem está em campo agora (um de cada lado). Os que já desmaiaram ficam de fora."""
+    return list(battle.participants.filter(active=True).select_related('species', 'captured_pokemon'))
+
+
+def _all_participants(battle):
+    return list(battle.participants.select_related('species', 'captured_pokemon', 'player'))
 
 
 def _has_moves(participant):
@@ -205,37 +221,88 @@ def resolve_turn(battle, participants, rng=random, player_skips=False, first_ord
         participant.save(update_fields=['current_hp', 'stat_stages', 'status', 'sleep_turns',
                                         'pp_used', 'chosen_move'])
 
+    if c1.is_fainted and side1.captured_pokemon is not None:
+        faint(side1.captured_pokemon)   # fica de fora até ser curado no Centro Pokémon
+
     if c2.is_fainted:
         battle.status, battle.winner_side = 'finished', 1
     elif c1.is_fainted:
-        battle.status, battle.winner_side = 'finished', 2
+        switch = _send_next(battle, side1, side2, order=first_order + len(actions))
+        if switch is None:   # ninguém da equipe sobrou: perdeu
+            battle.status, battle.winner_side = 'finished', 2
+        else:
+            actions.append(switch)
+            battle.turn += 1
     else:
         battle.turn += 1
     battle.save()
 
     if battle.status == 'finished':
-        _award_experience(battle, (side1, side2))
+        _award_experience(battle, _all_participants(battle))
     return actions
+
+
+def _send_next(battle, fainted_participant, wild, order):
+    """
+    O pokemon do jogador desmaiou: entra o próximo da equipe (na ordem escolhida) que não
+    está desmaiado e ainda não batalhou nesta batalha. Devolve a BattleAction 'switch'
+    (ou None se não sobrou ninguém).
+    """
+    if fainted_participant.player is None:
+        return None
+    used = battle.participants.filter(side=fainted_participant.side,
+                                      captured_pokemon__isnull=False)
+    pokemon = next_ready(fainted_participant.player,
+                         exclude_ids=used.values_list('captured_pokemon_id', flat=True))
+    if pokemon is None:
+        return None
+
+    fainted_participant.active = False
+    fainted_participant.save(update_fields=['active'])
+    position = max(used.values_list('position', flat=True), default=0) + 1
+    newcomer = _create_participant(
+        battle, side=fainted_participant.side, species=pokemon.especie, level=pokemon.nivel,
+        ivs={key: getattr(pokemon, key) for key in IV_KEYS},
+        player=fainted_participant.player, captured_pokemon=pokemon, position=position,
+    )
+    old_name = _display_name(fainted_participant)
+    new_name = _display_name(newcomer)
+    hp_now = [newcomer.current_hp, wild.current_hp]
+    return BattleAction.objects.create(
+        battle=battle, turn=battle.turn, order=order, kind='switch',
+        attacker=newcomer, target=wild, move_name=new_name, hit=True,
+        target_hp_after=wild.current_hp, messages=[f"{old_name} desmaiou! Vai, {new_name}!"],
+        hp_before=hp_now, hp_after=hp_now,
+    )
+
+
+def _display_name(participant):
+    captured = participant.captured_pokemon
+    return captured.apelido if captured and captured.apelido else participant.species.nome
 
 
 def _award_experience(battle, participants, coins=True):
     """
-    No fim da batalha, cada pokemon de jogador ganha XP (quem perde ganha menos) e evolui se puder.
-    Quem vence um selvagem também ganha moedas (perder ou fugir = 0).
+    No fim da batalha, cada pokemon de jogador que entrou em campo ganha XP e evolui se puder.
+    XP de vitória só para quem venceu de pé; quem perdeu ou desmaiou no caminho ganha o XP
+    menor (como na derrota), para uma equipe fraca não ficar presa sem evoluir.
+    O pokemon em campo no fim de uma vitória contra selvagem também ganha moedas (perder ou fugir = 0).
     Capturar conta como vitória para o XP (como nos jogos atuais), mas não dá moedas (coins=False).
     """
     for participant in participants:
         if participant.captured_pokemon is None:
             continue   # selvagem não ganha XP
-        opponent = next(p for p in participants if p.side != participant.side)
-        won = participant.side == battle.winner_side
+        opponent = next(p for p in participants if p.side != participant.side and p.active)
+        won_battle = participant.side == battle.winner_side
+        won = won_battle and participant.current_hp > 0
         xp = battle_xp(opponent.species, opponent.level, won=won)
         level_before, level_after = grant_experience(participant.captured_pokemon, xp)
         participant.xp_gained = xp
         participant.level_before = level_before
         participant.level_after = level_after
         participant.evolution = evoluir(participant.captured_pokemon)
-        if coins and won and battle.mode == 'wild' and participant.player is not None:
+        if (coins and won_battle and participant.active and battle.mode == 'wild'
+                and participant.player is not None):
             participant.coins_gained = battle_coins(opponent.species, opponent.level)
             add_coins(participant.player, participant.coins_gained)
         participant.save(update_fields=['xp_gained', 'level_before', 'level_after', 'evolution',
@@ -271,7 +338,7 @@ def throw_ball(battle, perfil, ball, rng=random):
         if battle.mode != 'wild':
             raise BattleError("Só dá para capturar pokémon selvagens.")
 
-        participants = list(battle.participants.select_related('species', 'captured_pokemon'))
+        participants = _active_participants(battle)
         mine = next((p for p in participants if p.player_id == perfil.pk), None)
         if mine is None:
             raise BattleError("Você não está nessa batalha.")
@@ -304,7 +371,7 @@ def throw_ball(battle, perfil, ball, rng=random):
             battle.caught_pokemon = _catch(perfil, wild)
             battle.status, battle.winner_side = 'captured', 1
             battle.save()
-            _award_experience(battle, (mine, wild), coins=False)
+            _award_experience(battle, _all_participants(battle), coins=False)
             return [action]
 
         # Escapou: perdeu a vez, só o selvagem ataca
@@ -324,4 +391,5 @@ def _catch(perfil, wild):
         experiencia=xp_for_level(wild.level), **ivs,
     )
     equipar_golpes_iniciais(pokemon)
+    add_to_team_if_room(pokemon)
     return pokemon

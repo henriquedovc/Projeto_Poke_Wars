@@ -28,7 +28,7 @@
       {% if active_battle %}
         <a class="pixel-btn" href="{% url 'battle_detail' active_battle.pk %}">Voltar para a batalha</a>
       {% elif team_size %}
-        <a class="pixel-btn" href="{% url 'my_pokemons' %}">Escolher quem vai batalhar</a>
+        <a class="pixel-btn" href="{% url 'team' %}">Montar a equipe e batalhar</a>
       {% else %}
         <a class="pixel-btn" href="{% url 'gacha' %}">Capturar o primeiro pokémon</a>
       {% endif %}
@@ -63,8 +63,8 @@
       <span class="route__marker">2</span>
       <div class="route__sprite">{% with s=step_sprites.1 %}{% if s %}<img src="{{ s.sprite_url }}" alt="{{ s.nome }}" loading="lazy">{% endif %}{% endwith %}</div>
       <h3>Monte seu time</h3>
-      <p>Veja os atributos de cada captura, filtre por raridade e decida quem vale a pena levar para a luta.</p>
-      <a href="{% url 'my_pokemons' %}">Ver meu time</a>
+      <p>Escolha até 6 pokémon e a ordem em que entram. Se um desmaiar, o próximo entra na hora.</p>
+      <a href="{% url 'team' %}">Montar a equipe</a>
     </li>
     <li class="route__stop">
       <span class="route__marker">3</span>

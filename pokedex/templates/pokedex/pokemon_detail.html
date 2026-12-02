@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% block titulo %}{{ nome_exibido }} • Meu time{% endblock %}
+{% block titulo %}{{ nome_exibido }} • Meus Pokémon{% endblock %}
 {% block conteudo %}
-<a class="pixel-btn pixel-btn--secondary pokemon-detail__back" href="{% url 'my_pokemons' %}">← VOLTAR AO TIME</a>
+<a class="pixel-btn pixel-btn--secondary pokemon-detail__back" href="{% url 'my_pokemons' %}">← MEUS POKÉMON</a>
 <section class="page-heading pokemon-detail__heading">
   <div><span class="eyebrow">FICHA DO TREINADOR</span><h1 class="page-title">{{ nome_exibido }}</h1><p class="page-subtitle">{{ captura.especie.nome }} · Nº {{ captura.especie.pokeapi_id|stringformat:'03d' }}</p></div>
   <div class="pokemon-detail__level-stack">
@@ -16,9 +16,12 @@
       <strong>{{ media_ivs }} / 31</strong>
       <span>{{ raridade_iv_geral_label }}</span>
     </div>
-    <form method="post" action="{% url 'start_wild_battle' captura.pk %}" class="pokemon-detail__battle-form">
+    {% if captura.posicao_equipe %}<span class="team-badge">EQUIPE #{{ captura.posicao_equipe }}</span>{% endif %}
+    {% if captura.desmaiado %}<a class="team-badge team-badge--fainted" href="{% url 'pokemon_center' %}">DESMAIADO · volta em {{ captura.minutos_para_cura }} min</a>{% endif %}
+    <form method="post" action="{% if captura.posicao_equipe %}{% url 'team_change' captura.pk 'remover' %}{% else %}{% url 'team_change' captura.pk 'adicionar' %}{% endif %}" class="pokemon-detail__battle-form">
       {% csrf_token %}
-      <button class="pixel-btn" type="submit">BATALHAR</button>
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button class="pixel-btn{% if captura.posicao_equipe %} pixel-btn--secondary{% endif %}" type="submit">{% if captura.posicao_equipe %}TIRAR DA EQUIPE{% else %}ADICIONAR À EQUIPE{% endif %}</button>
     </form>
     {% if pode_evoluir %}
     <form method="post" action="{% url 'evolve_pokemon' captura.pk %}" class="pokemon-detail__battle-form">

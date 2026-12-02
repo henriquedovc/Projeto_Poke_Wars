@@ -1,0 +1,127 @@
+/* Equipe, Centro Pokémon e a fileira da equipe na batalha (fase 4). Cores dos tokens de styles.css / theme-dark.css. */
+
+/* ---------- lista da equipe / Centro Pokémon ---------- */
+.team-list,
+.center-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.team-slot {
+  display: grid;
+  grid-template-columns: auto 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+}
+.center-list .team-slot { grid-template-columns: 72px minmax(0, 1fr) auto; }
+.team-slot__position {
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--yellow);
+  color: #203149;
+  border: 3px solid var(--ink);
+}
+.team-slot__sprite { width: 72px; height: 72px; display: grid; place-items: center; }
+.team-slot__sprite img { width: 72px; height: 72px; object-fit: contain; image-rendering: pixelated; }
+.team-slot__body { display: grid; gap: 4px; min-width: 0; }
+.team-slot__name { font-family: var(--font-pixel); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.team-slot__name:hover { color: var(--yellow); }
+.team-slot__meta { font-size: 21px; color: var(--ink-soft); }
+.team-slot__actions { display: flex; gap: 8px; }
+.team-slot--empty {
+  display: grid;
+  place-items: center;
+  min-height: 72px;
+  border: 4px dashed var(--ink-soft);
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  color: var(--ink-soft);
+}
+.team-slot.is-fainted .team-slot__sprite img,
+.team-candidate.is-fainted img { filter: grayscale(1); opacity: .55; }
+
+.team-state { font-family: var(--font-pixel); font-size: 8px; line-height: 1.8; }
+.team-state--ready { color: var(--green); }
+.team-state--fainted { color: var(--red); }
+
+.team-btn {
+  width: 44px;
+  height: 44px;
+  border: 3px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 18px;
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+.team-btn:hover:not(:disabled) { background: var(--yellow); color: #203149; }
+.team-btn:disabled { opacity: .35; cursor: default; }
+.team-btn--remove:hover:not(:disabled) { background: var(--red); color: #fff; }
+
+.team-actions { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 28px; align-items: center; }
+.team-hint { font-size: 21px; color: var(--ink-soft); margin: 14px 0 0; }
+.team-hint a { text-decoration: underline; }
+
+.center-cost { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; color: var(--yellow); }
+.pixel-btn--secondary .center-cost { color: inherit; }
+
+/* ---------- fora da equipe ---------- */
+.team-candidates { margin-top: 48px; }
+.team-candidates__title { font-family: var(--font-pixel); font-size: 15px; margin: 0; }
+.team-candidates__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+.team-candidate { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px; text-align: center; }
+.team-candidate img { width: 80px; height: 80px; object-fit: contain; image-rendering: pixelated; }
+.team-candidate__name { font-family: var(--font-pixel); font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; }
+.team-candidate__add { margin-top: auto; width: 100%; }
+.team-candidate form { width: 100%; margin-top: auto; }
+
+/* ---------- etiquetas em outras páginas ---------- */
+.team-badge {
+  display: inline-block;
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  line-height: 1.6;
+  padding: 3px 8px;
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  color: #203149;
+}
+.team-badge--fainted { background: var(--red); color: #fff; }
+.poke-card__badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+/* ---------- fileira da equipe na batalha ---------- */
+.battle-bench { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+.battle-bench__member {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border: 3px solid var(--ink);
+  background: var(--surface);
+  font-size: 19px;
+}
+.battle-bench__member img { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
+.battle-bench__member--em-campo { border-color: var(--yellow); }
+.battle-bench__member--desmaiado img,
+.battle-bench__member--ja-lutou img { filter: grayscale(1); opacity: .5; }
+.battle-bench__state { color: var(--ink-soft); }
+
+@media (max-width: 520px) {
+  .team-slot { grid-template-columns: auto 56px minmax(0, 1fr); gap: 10px; padding: 10px; }
+  .center-list .team-slot { grid-template-columns: 56px minmax(0, 1fr); }
+  .team-slot__sprite, .team-slot__sprite img { width: 56px; height: 56px; }
+  .team-slot__actions, .center-heal { grid-column: 1 / -1; justify-content: flex-end; }
+  .center-heal { display: flex; }
+  .team-slot__name { font-size: 10px; }
+}

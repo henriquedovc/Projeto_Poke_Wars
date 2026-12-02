@@ -189,6 +189,19 @@
     side.classList.toggle('is-fainted', hp <= 0);
   }
 
+  // Troca o pokemon mostrado no card (equipe: quem desmaiou -> quem entrou no lugar)
+  function showCard(side, card) {
+    if (!side || !card) return;
+    const img = side.querySelector('.battle-sprite img');
+    if (img && card.sprite) { img.src = card.sprite; img.alt = card.alt || ''; }
+    const title = side.querySelector('.battle-card__title strong');
+    if (title) title.textContent = card.name;
+    const level = side.querySelector('.battle-card__title span');
+    if (level) level.textContent = `NV. ${card.level}`;
+    const fill = side.querySelector('.battle-hp__fill');
+    if (fill) fill.dataset.maxHp = card.max_hp;
+  }
+
   // Liga uma classe, espera a animação e desliga (reiniciando se já estava ligada).
   function flash(element, className, ms) {
     if (!element) return;
@@ -230,6 +243,16 @@
     };
 
     // Volta tudo para como estava ANTES do turno, para animar a partir dali.
+    // Se alguém da equipe entrou no fim do turno, começa mostrando quem estava antes.
+    const finalCard = sides.mine ? {
+      html: sides.mine.querySelector('.battle-card__effects')?.innerHTML,
+    } : null;
+    const switchStep = steps.find((s) => s.kind === 'switch' && s.from);
+    if (switchStep) {
+      showCard(sides.mine, switchStep.from);
+      const effects = sides.mine && sides.mine.querySelector('.battle-card__effects');
+      if (effects) effects.innerHTML = '';   // status/estágios mostrados são de quem entrou
+    }
     setBothHp(steps[0].hp_before);
     if (sides.opponent) sides.opponent.classList.remove('is-caught');   // a captura aparece na animação
     logLines.forEach((line) => line.classList.add('is-hidden'));
@@ -261,6 +284,17 @@
           flash(sprite, 'is-breakout', 450);
           await sleep(600);
         }
+        continue;
+      }
+
+      // Equipe: o próximo pokemon entra no lugar de quem desmaiou
+      if (step.kind === 'switch') {
+        showCard(attacker, step.to);
+        const effects = attacker.querySelector('.battle-card__effects');
+        if (effects && finalCard) effects.innerHTML = finalCard.html || '';
+        setBothHp(step.hp_after);
+        flash(attacker.querySelector('.battle-sprite'), 'is-attacking', 350);
+        await sleep(900);
         continue;
       }
 

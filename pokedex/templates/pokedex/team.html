@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block titulo %}Equipe • Pokemon Battle{% endblock %}
+{% block conteudo %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">ORDEM DE BATALHA</span>
+    <h1 class="page-title">Sua equipe</h1>
+    <p class="page-subtitle">O primeiro entra na batalha. Se ele desmaiar, entra o próximo da lista.</p>
+  </div>
+  <span class="count-chip">{{ equipe|length }} / {{ team_size }}</span>
+</section>
+
+<ol class="team-list" aria-label="Equipe na ordem de entrada">
+  {% for pokemon in equipe %}
+  <li class="pixel-panel team-slot{% if pokemon.desmaiado %} is-fainted{% endif %}">
+    <span class="team-slot__position" aria-hidden="true">{{ pokemon.posicao_equipe }}</span>
+    <div class="team-slot__sprite">{% if pokemon.especie.sprite_url %}<img src="{{ pokemon.especie.sprite_url }}" alt="" loading="lazy">{% endif %}</div>
+    <div class="team-slot__body">
+      <a class="team-slot__name" href="{% url 'pokemon_detail' pokemon.pk %}">{{ pokemon.apelido|default:pokemon.especie.nome }}</a>
+      <span class="team-slot__meta">{{ pokemon.especie.nome }} · NV. {{ pokemon.nivel }}</span>
+      {% if pokemon.desmaiado %}
+        <span class="team-state team-state--fainted">DESMAIADO · volta em {{ pokemon.minutos_para_cura }} min</span>
+      {% else %}
+        <span class="team-state team-state--ready">PRONTO</span>
+      {% endif %}
+    </div>
+    <div class="team-slot__actions">
+      <form method="post" action="{% url 'team_change' pokemon.pk 'subir' %}">{% csrf_token %}
+        <button class="team-btn" type="submit" title="Entrar antes" aria-label="Subir {{ pokemon.apelido|default:pokemon.especie.nome }} na ordem"{% if forloop.first %} disabled{% endif %}>▲</button>
+      </form>
+      <form method="post" action="{% url 'team_change' pokemon.pk 'descer' %}">{% csrf_token %}
+        <button class="team-btn" type="submit" title="Entrar depois" aria-label="Descer {{ pokemon.apelido|default:pokemon.especie.nome }} na ordem"{% if forloop.last %} disabled{% endif %}>▼</button>
+      </form>
+      <form method="post" action="{% url 'team_change' pokemon.pk 'remover' %}">{% csrf_token %}
+        <button class="team-btn team-btn--remove" type="submit" title="Tirar da equipe" aria-label="Tirar {{ pokemon.apelido|default:pokemon.especie.nome }} da equipe">✕</button>
+      </form>
+    </div>
+  </li>
+  {% endfor %}
+  {% for vaga in vagas %}
+  <li class="team-slot team-slot--empty"><span>VAGA LIVRE</span></li>
+  {% endfor %}
+</ol>
+
+<div class="team-actions">
+  {% if pode_batalhar %}
+  <form method="post" action="{% url 'start_wild_battle' %}">{% csrf_token %}
+    <button class="pixel-btn" type="submit">BATALHAR CONTRA SELVAGEM</button>
+  </form>
+  {% elif equipe %}
+  <p class="team-hint">Toda a equipe está desmaiada.</p>
+  {% else %}
+  <p class="team-hint">Coloque pelo menos um pokémon na equipe para batalhar.</p>
+  {% endif %}
+  <a class="pixel-btn pixel-btn--blue" href="{% url 'pokemon_center' %}">CENTRO POKÉMON</a>
+</div>
+<p class="team-hint">Pokémon desmaiado não batalha: volta sozinho em {{ free_heal_minutes }} minutos ou é curado na hora no Centro Pokémon.</p>
+
+<section class="team-candidates" aria-labelledby="team-candidates-title">
+  <h2 class="team-candidates__title" id="team-candidates-title">Fora da equipe</h2>
+  {% if candidatos %}
+  <p class="team-hint">Seus pokémon de maior nível fora da equipe{% if total_fora > candidatos|length %} ({{ candidatos|length }} de {{ total_fora }}; os outros estão em <a href="{% url 'my_pokemons' %}">Meus Pokémon</a>){% endif %}.</p>
+  <div class="team-candidates__grid">
+    {% for pokemon in candidatos %}
+    <article class="pixel-panel team-candidate{% if pokemon.desmaiado %} is-fainted{% endif %}">
+      {% if pokemon.especie.sprite_url %}<img src="{{ pokemon.especie.sprite_url }}" alt="" loading="lazy">{% endif %}
+      <a class="team-candidate__name" href="{% url 'pokemon_detail' pokemon.pk %}">{{ pokemon.apelido|default:pokemon.especie.nome }}</a>
+      <span class="team-slot__meta">NV. {{ pokemon.nivel }}{% if pokemon.desmaiado %} · desmaiado{% endif %}</span>
+      <form method="post" action="{% url 'team_change' pokemon.pk 'adicionar' %}">{% csrf_token %}
+        <button class="pixel-btn pixel-btn--secondary team-candidate__add" type="submit"{% if not vagas %} disabled title="A equipe está cheia"{% endif %}>ADICIONAR</button>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="team-hint">Todos os seus pokémon já estão na equipe. <a href="{% url 'gacha' %}">Capture mais</a> ou batalhe e use pokébolas.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.db.models import ExpressionWrapper, F, IntegerField, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -20,9 +21,12 @@ from .services import capturar_pokemon
 from .evolution import evoluir, evolucoes_possiveis, proxima_evolucao
 from .starter import (STARTER_IV_RANGE, STARTER_LEVEL, StarterError, choose_starter,
                       starter_regions)
+from .team import (FREE_HEAL_MINUTES, HEAL_BASE_COST, HEAL_COST_PER_LEVEL, TEAM_SIZE, TeamError,
+                   add_to_team, fainted, heal_cost, heal_now, move_in_team, remove_from_team, team)
 
 
 CAPTURE_COOLDOWN_SECONDS = 8
+TEAM_CANDIDATES = 24   # pokémon fora da equipe mostrados na página da equipe (os de maior nível)
 
 
 def _iv_total_expression():
@@ -351,3 +355,90 @@ def choose_starter_view(request):
 		'iv_min': STARTER_IV_RANGE[0],
 		'iv_max': STARTER_IV_RANGE[1],
 	})
+
+
+# ---------- equipe e Centro Pokémon (fase 4, regras em pokedex/team.py) ----------
+
+def _voltar(request, padrao='team'):
+	"""Depois de um botão da equipe, volta para a página de onde veio (se for deste site)."""
+	destino = request.POST.get('next', '')
+	if url_has_allowed_host_and_scheme(destino, allowed_hosts={request.get_host()}):
+		return redirect(destino)
+	return redirect(padrao)
+
+
+@login_required
+def team_view(request):
+	perfil = request.user.perfiljogador
+	equipe = list(team(perfil))
+	fora = (PokemonCapturado.objects.filter(jogador=perfil, posicao_equipe__isnull=True)
+	        .select_related('especie').order_by('-nivel', 'data_captura')[:TEAM_CANDIDATES])
+	return render(request, 'pokedex/team.html', {
+		'equipe': equipe,
+		'vagas': range(TEAM_SIZE - len(equipe)),
+		'team_size': TEAM_SIZE,
+		'pode_batalhar': any(not p.desmaiado for p in equipe),
+		'candidatos': fora,
+		'total_fora': PokemonCapturado.objects.filter(jogador=perfil, posicao_equipe__isnull=True).count(),
+		'free_heal_minutes': FREE_HEAL_MINUTES,
+	})
+
+
+@login_required
+@require_POST
+def team_change(request, captura_id, acao):
+	"""Botões da equipe: adicionar, remover, subir (entra antes) e descer (entra depois)."""
+	if acao not in ('adicionar', 'remover', 'subir', 'descer'):
+		raise Http404
+	captura = get_object_or_404(PokemonCapturado, pk=captura_id, jogador__usuario=request.user)
+	nome = captura.apelido or captura.especie.nome
+	try:
+		if acao == 'adicionar':
+			add_to_team(captura)
+			messages.success(request, f'{nome} entrou na equipe (posição {captura.posicao_equipe}).')
+		elif acao == 'remover':
+			remove_from_team(captura)
+			messages.info(request, f'{nome} saiu da equipe.')
+		elif acao == 'subir':
+			move_in_team(captura, -1)
+		elif acao == 'descer':
+			move_in_team(captura, +1)
+	except TeamError as error:
+		messages.error(request, str(error))
+	return _voltar(request)
+
+
+@login_required
+def pokemon_center(request):
+	perfil = request.user.perfiljogador
+	desmaiados = list(fainted(perfil))
+	for pokemon in desmaiados:
+		pokemon.custo_cura = heal_cost(pokemon)
+	return render(request, 'pokedex/pokemon_center.html', {
+		'desmaiados': desmaiados,
+		'custo_total': sum(p.custo_cura for p in desmaiados),
+		'moedas': perfil.moedas,
+		'free_heal_minutes': FREE_HEAL_MINUTES,
+		'heal_base_cost': HEAL_BASE_COST,
+		'heal_cost_per_level': HEAL_COST_PER_LEVEL,
+	})
+
+
+@login_required
+@require_POST
+def heal_view(request):
+	"""Cura na hora, pagando moedas: um pokémon (campo 'pokemon') ou todos os desmaiados."""
+	perfil = request.user.perfiljogador
+	escolhido = request.POST.get('pokemon', '')
+	if escolhido.isdigit():
+		pokemons = [get_object_or_404(PokemonCapturado, pk=escolhido, jogador=perfil)]
+	else:
+		pokemons = list(fainted(perfil))
+	try:
+		custo = heal_now(perfil, pokemons)
+	except TeamError as error:
+		messages.error(request, str(error))
+	else:
+		quantos = len(pokemons)
+		messages.success(request, f'{quantos} pokémon curado(s) por {custo} moedas. Prontos para a batalha!')
+	return redirect('pokemon_center')

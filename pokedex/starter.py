@@ -18,6 +18,7 @@ from jogadores.models import PerfilJogador
 from .gacha import calcular_raridade_geral
 from .models import EspeciePokemon, PokemonCapturado
 from .services import equipar_golpes_iniciais
+from .team import add_to_team
 
 STARTER_LEVEL = 5
 STARTER_IV_RANGE = (21, 31)
@@ -79,6 +80,7 @@ def choose_starter(perfil, especie, rng=random):
             **roll_starter_ivs(rng),
         )
         equipar_golpes_iniciais(pokemon)
+        add_to_team(pokemon)   # o inicial é o primeiro da equipe
         perfil_travado.inicial_escolhido = True
         perfil_travado.save(update_fields=['inicial_escolhido'])
     perfil.inicial_escolhido = True

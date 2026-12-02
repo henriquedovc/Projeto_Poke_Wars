@@ -1,5 +1,6 @@
 from .models import EspeciePokemon, PokemonCapturado, EspecieMovimento
 from .gacha import sortear_ivs
+from .team import add_to_team_if_room
 
 MAXIMO_GOLPES = 4
 
@@ -52,5 +53,7 @@ def capturar_pokemon(perfil_jogador, especie_id, apelido=None):
     )
 
     equipar_golpes_iniciais(pokemon_capturado)
+
+    add_to_team_if_room(pokemon_capturado)   # entra na equipe se tiver vaga (fase 4)
 
     return pokemon_capturado
