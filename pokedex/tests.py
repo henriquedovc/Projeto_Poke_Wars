@@ -26,9 +26,19 @@ class HomePageTests(TestCase):
         self.assertContains(resposta, 'Criar conta')
         self.assertContains(resposta, 'Sua jornada')
 
-    def test_jogador_sem_pokemon_e_levado_para_captura(self):
+    def test_jogador_novo_e_levado_para_o_inicial(self):
         from django.contrib.auth.models import User
         User.objects.create_user('ash', password='x')
+        self.client.login(username='ash', password='x')
+        resposta = self.client.get('/')
+        self.assertContains(resposta, 'Escolher meu pokémon inicial')
+        self.assertNotContains(resposta, 'Criar conta')
+
+    def test_jogador_sem_pokemon_e_levado_para_captura(self):
+        from django.contrib.auth.models import User
+        perfil = User.objects.create_user('ash', password='x').perfiljogador
+        perfil.inicial_escolhido = True   # já passou pela escolha do inicial (fase 2)
+        perfil.save(update_fields=['inicial_escolhido'])
         self.client.login(username='ash', password='x')
         resposta = self.client.get('/')
         self.assertContains(resposta, 'Capturar o primeiro pokémon')
@@ -107,6 +117,8 @@ class EvolutionRulesTests(TestCase):
     def setUp(self):
         from django.contrib.auth.models import User
         self.perfil = User.objects.create_user('ash', password='x').perfiljogador
+        self.perfil.inicial_escolhido = True   # já passou pela escolha do inicial (fase 2)
+        self.perfil.save(update_fields=['inicial_escolhido'])
         self.bulbasaur = _especie(1, 'bulbasaur')
         self.ivysaur = _especie(2, 'ivysaur')
         self.venusaur = _especie(3, 'venusaur')
@@ -266,10 +278,115 @@ class EvolutionViewTests(EvolutionRulesTests):
         from django.contrib.auth.models import User
         from django.urls import reverse
         captura = self._captura(self.bulbasaur, 20)
-        User.objects.create_user('gary', password='x')
+        gary = User.objects.create_user('gary', password='x').perfiljogador
+        gary.inicial_escolhido = True
+        gary.save(update_fields=['inicial_escolhido'])
         self.client.logout()
         self.client.login(username='gary', password='x')
         resposta = self.client.post(reverse('evolve_pokemon', args=[captura.pk]))
         self.assertEqual(resposta.status_code, 404)
         captura.refresh_from_db()
         self.assertEqual(captura.especie, self.bulbasaur)
+
+
+# ---------- pokémon inicial (fase 2) ----------
+
+class StarterTests(TestCase):
+    """Escolha obrigatória e única do pokémon inicial (pokedex/starter.py)."""
+
+    def setUp(self):
+        from django.contrib.auth.models import User
+        self.user = User.objects.create_user('ash', password='x')
+        self.perfil = self.user.perfiljogador
+        self.charmander = _especie(4, 'charmander')
+        self.totodile = _especie(158, 'totodile')
+        self.pidgey = _especie(16, 'pidgey')   # não é inicial
+        self.scratch = Move.objects.create(pokeapi_id=10, nome='scratch', tipo='normal',
+                                           categoria='fisico', poder=40, precisao=100)
+        EspecieMovimento.objects.create(especie=self.charmander, movimento=self.scratch, nivel_aprendizado=1)
+        self.client.login(username='ash', password='x')
+
+    def test_jogador_novo_comeca_sem_pokemon_e_sem_inicial(self):
+        self.assertFalse(self.perfil.inicial_escolhido)
+        self.assertEqual(self.perfil.pokemons.count(), 0)
+
+    def test_escolher_cria_inicial_com_ivs_bons(self):
+        from .starter import STARTER_IV_RANGE, STARTER_LEVEL, choose_starter
+        pokemon = choose_starter(self.perfil, self.charmander)
+        self.assertEqual(pokemon.nivel, STARTER_LEVEL)
+        self.assertEqual(pokemon.experiencia, STARTER_LEVEL ** 3)
+        for campo in ('iv_hp', 'iv_ataque', 'iv_defesa', 'iv_ataque_especial',
+                      'iv_defesa_especial', 'iv_velocidade'):
+            self.assertTrue(STARTER_IV_RANGE[0] <= getattr(pokemon, campo) <= STARTER_IV_RANGE[1])
+        self.assertIn(self.scratch, pokemon.movimentos_atuais.all())
+        self.perfil.refresh_from_db()
+        self.assertTrue(self.perfil.inicial_escolhido)
+
+    def test_so_escolhe_uma_vez(self):
+        from .starter import StarterError, choose_starter
+        choose_starter(self.perfil, self.charmander)
+        with self.assertRaises(StarterError):
+            choose_starter(self.perfil, self.totodile)
+        self.assertEqual(self.perfil.pokemons.count(), 1)
+
+    def test_so_aceita_iniciais(self):
+        from .starter import StarterError, choose_starter
+        with self.assertRaises(StarterError):
+            choose_starter(self.perfil, self.pidgey)
+        self.assertEqual(self.perfil.pokemons.count(), 0)
+
+    def test_paginas_de_jogo_levam_para_a_escolha(self):
+        from django.urls import reverse
+        for nome in ('gacha', 'my_pokemons', 'shop', 'battle_home'):
+            resposta = self.client.get(reverse(nome))
+            self.assertRedirects(resposta, reverse('choose_starter'), msg_prefix=nome)
+
+    def test_paginas_livres_continuam_abertas(self):
+        from django.urls import reverse
+        for nome in ('home', 'pokedex_list', 'choose_starter'):
+            self.assertEqual(self.client.get(reverse(nome)).status_code, 200, nome)
+
+    def test_tela_lista_iniciais_por_regiao(self):
+        from django.urls import reverse
+        resposta = self.client.get(reverse('choose_starter'))
+        self.assertContains(resposta, 'Kanto')
+        self.assertContains(resposta, 'Johto')
+        self.assertContains(resposta, 'charmander')
+        self.assertNotContains(resposta, 'pidgey')
+        self.assertContains(resposta, 'Escolher inicial')   # link no menu
+
+    def test_escolher_pela_tela(self):
+        from django.urls import reverse
+        resposta = self.client.post(reverse('choose_starter'), {'especie': self.charmander.pk})
+        pokemon = self.perfil.pokemons.get()
+        self.assertRedirects(resposta, reverse('pokemon_detail', args=[pokemon.pk]))
+        self.assertEqual(self.client.get(reverse('my_pokemons')).status_code, 200)   # liberado
+        # voltar à escolha depois leva para o time
+        self.assertRedirects(self.client.get(reverse('choose_starter')), reverse('my_pokemons'))
+
+    def test_confirmar_sem_escolher_mostra_erro(self):
+        from django.urls import reverse
+        resposta = self.client.post(reverse('choose_starter'), {}, follow=True)
+        self.assertContains(resposta, 'Escolha um dos pokémon antes de confirmar.')
+        self.assertEqual(self.perfil.pokemons.count(), 0)
+
+    def test_cadastro_leva_para_o_inicial(self):
+        from django.urls import reverse
+        self.client.logout()
+        resposta = self.client.post(reverse('register'), {
+            'username': 'misty', 'password1': 'S3nha-forte-123', 'password2': 'S3nha-forte-123',
+        })
+        self.assertRedirects(resposta, reverse('choose_starter'))
+
+    def test_migracao_marca_quem_ja_tinha_pokemon(self):
+        from importlib import import_module
+        from django.apps import apps
+        migracao = import_module('jogadores.migrations.0003_perfiljogador_inicial_escolhido')
+        PokemonCapturado.objects.create(jogador=self.perfil, especie=self.pidgey, nivel=5)
+        from django.contrib.auth.models import User
+        sem_pokemon = User.objects.create_user('brock', password='x').perfiljogador
+        migracao.marcar_quem_ja_tem_pokemon(apps, None)
+        self.perfil.refresh_from_db()
+        sem_pokemon.refresh_from_db()
+        self.assertTrue(self.perfil.inicial_escolhido)
+        self.assertFalse(sem_pokemon.inicial_escolhido)

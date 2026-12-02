@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block titulo %}Escolha seu inicial • Pokemon Battle{% endblock %}
+{% block conteudo %}
+<div class="starter-page">
+  <header class="starter-intro">
+    <h1 class="page-title">Escolha seu primeiro parceiro</h1>
+    <div class="dialog-box starter-intro__dialog" role="note">
+      <p class="dialog-box__line">Toda jornada começa com um pokémon ao seu lado.</p>
+      <p class="dialog-box__line">Pode ser o inicial de qualquer região. Escolha com calma: é uma vez só.</p>
+    </div>
+    <p class="starter-intro__rules">Ele chega no nível {{ starter_level }}, com IVs entre {{ iv_min }} e {{ iv_max }} em todos os atributos.</p>
+  </header>
+
+  {% if regions %}
+  <form class="starter-form" method="post" action="{% url 'choose_starter' %}" data-starter-form>
+    {% csrf_token %}
+    {% for region in regions %}
+    <fieldset class="starter-region">
+      <legend class="starter-region__name">{{ region.name }} <span>{{ region.generation }}ª geração</span></legend>
+      <div class="starter-region__shelf">
+        {% for especie in region.species %}
+        <label class="starter-card starter-card--{{ especie.tipo_primario }}">
+          <input class="visually-hidden" type="radio" name="especie" value="{{ especie.pk }}" required
+                 data-starter-name="{{ especie.nome|title }}" data-starter-type="{{ especie.tipo_primario }}">
+          <span class="starter-card__pedestal" aria-hidden="true">
+            {% if especie.sprite_url %}<img class="starter-card__sprite" src="{{ especie.sprite_url }}" alt="" loading="lazy" width="128" height="128">{% endif %}
+          </span>
+          <span class="starter-card__name">{{ especie.nome }}</span>
+          <span class="starter-card__types">
+            {{ especie.tipo_primario }}{% if especie.tipo_secundario %} / {{ especie.tipo_secundario }}{% endif %}
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
+
+    <div class="starter-confirm">
+      <p class="starter-confirm__text" data-starter-summary aria-live="polite">Toque em um pokémon para escolher.</p>
+      <button class="pixel-btn" type="submit" data-starter-submit>Escolher este pokémon</button>
+    </div>
+  </form>
+  {% else %}
+  <div class="pixel-panel starter-empty">
+    <p>Os pokémon iniciais ainda não estão no banco de dados. Rode o comando <code>python manage.py popular_pokedex</code> e volte aqui.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

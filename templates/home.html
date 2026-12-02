@@ -13,15 +13,18 @@
     <span>Battle</span>
   </h1>
 
-  {# Caixa de diálogo: o texto é "digitado" só com CSS (a fonte pixel tem letras de largura igual) #}
-  <div class="dialog-box" role="note">
-    <p class="dialog-box__line" style="--chars: 29">Um pokémon selvagem apareceu!</p>
-    <p class="dialog-box__line dialog-box__line--second" style="--chars: 41">Capture, monte seu time e vença batalhas.</p>
+  {# Caixa de diálogo: o texto completo já está no HTML; static/js/home.js só "digita" letra por letra #}
+  <div class="dialog-box" role="note" data-typewriter>
+    <p class="dialog-box__line">Um pokémon selvagem apareceu!</p>
+    <p class="dialog-box__line">Capture, monte seu time e vença batalhas.</p>
     <span class="dialog-box__next" aria-hidden="true"></span>
   </div>
 
   <div class="title-screen__actions">
-    {% if user.is_authenticated %}
+    {% if user.is_authenticated and needs_starter %}
+      <a class="pixel-btn" href="{% url 'choose_starter' %}">Escolher meu pokémon inicial</a>
+      <a class="pixel-btn pixel-btn--secondary" href="{% url 'pokedex_list' %}">Ver a Pokédex</a>
+    {% elif user.is_authenticated %}
       {% if active_battle %}
         <a class="pixel-btn" href="{% url 'battle_detail' active_battle.pk %}">Voltar para a batalha</a>
       {% elif team_size %}
@@ -78,4 +81,7 @@
   Em breve: pokébolas, iscas e batalhas entre jogadores.
   Quer só olhar? <a href="{% url 'pokedex_list' %}">Abra a Pokédex</a>.
 </p>
+{% endblock %}
+{% block extra_scripts %}
+<script defer src="{% static 'js/home.js' %}"></script>
 {% endblock %}

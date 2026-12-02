@@ -12,10 +12,12 @@ def home(request):
     )
     active_battle = None
     team_size = 0
+    needs_starter = False
     if request.user.is_authenticated:
         perfil = request.user.perfiljogador
         active_battle = Battle.objects.filter(status='active', participants__player=perfil).first()
         team_size = perfil.pokemons.count()
+        needs_starter = not perfil.inicial_escolhido
 
     return render(request, 'home.html', {
         'species_count': EspeciePokemon.objects.count(),
@@ -23,4 +25,5 @@ def home(request):
         'step_sprites': sprites,
         'active_battle': active_battle,
         'team_size': team_size,
+        'needs_starter': needs_starter,
     })

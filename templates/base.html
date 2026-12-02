@@ -16,6 +16,8 @@
   <link rel="stylesheet" href="{% static 'css/battle.css' %}">
   <link rel="stylesheet" href="{% static 'css/evolution.css' %}">
   <link rel="stylesheet" href="{% static 'css/home.css' %}">
+  <link rel="stylesheet" href="{% static 'css/shop.css' %}">
+  <link rel="stylesheet" href="{% static 'css/starter.css' %}">
   {# Tema escuro: precisa ser o último CSS, porque sobrescreve as cores dos outros #}
   <link rel="stylesheet" href="{% static 'css/theme-dark.css' %}">
   <script>
@@ -58,15 +60,19 @@
       <a class="brand" href="{% url 'home' %}"><span class="brand-mark" aria-hidden="true"></span>POKEMON<br>BATTLE</a>
       <div class="nav-links">
         <a href="{% url 'pokedex_list' %}">Pokédex</a>
-        {% if user.is_authenticated %}
+        {% if user.is_authenticated and not user.perfiljogador.inicial_escolhido %}
+          <a href="{% url 'choose_starter' %}">Escolher inicial</a>
+        {% elif user.is_authenticated %}
           <a href="{% url 'gacha' %}">Capturar</a>
           <a href="{% url 'my_pokemons' %}">Meu time</a>
           <a href="{% url 'battle_home' %}">Batalha</a>
+          <a href="{% url 'shop' %}">Loja</a>
         {% endif %}
       </div>
       <div class="nav-actions">
         {% if user.is_authenticated %}
           <span class="nav-user">Olá, {{ user.username }}</span>
+          <a class="nav-coins" href="{% url 'shop' %}" title="Suas moedas (clique para abrir a loja)"><span class="nav-coins__icon" aria-hidden="true"></span><span class="visually-hidden">Moedas: </span>{{ user.perfiljogador.moedas }}</a>
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
             <button class="pixel-btn pixel-btn--secondary" type="submit">Sair</button>
@@ -87,6 +93,7 @@
   <script defer src="{% static 'js/battle-fx.js' %}"></script>
   <script defer src="{% static 'js/site.js' %}"></script>
   <script defer src="{% static 'js/evolution.js' %}"></script>
+  <script defer src="{% static 'js/starter.js' %}"></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block titulo %}Loja • Pokemon Battle{% endblock %}
+{% block conteudo %}
+<section class="page-heading shop-heading">
+  <div>
+    <span class="eyebrow">MERCADO POKÉMON</span>
+    <h1 class="page-title">Loja</h1>
+    <p class="page-subtitle">Gaste as moedas que você ganha vencendo selvagens.</p>
+  </div>
+  <div class="pixel-panel shop-wallet" aria-label="Suas moedas">
+    <span class="shop-coin" aria-hidden="true"></span>
+    <span><span class="shop-wallet__label">SUAS MOEDAS</span><strong class="shop-wallet__value">{{ coins }}</strong></span>
+  </div>
+</section>
+
+{% for section in sections %}
+<section class="shop-section" aria-labelledby="shop-{{ section.kind }}">
+  <h2 class="shop-section__title" id="shop-{{ section.kind }}">{{ section.label }}</h2>
+  <p class="shop-section__hint">
+    {% if section.kind == 'pokebola' %}Usadas para capturar pokémon selvagens nas batalhas (em breve).
+    {% else %}Funcionam como incenso: atraem selvagens mais raros. Só uma ativa por vez (em breve).{% endif %}
+  </p>
+  <div class="shop-grid">
+    {% for item in section.items %}
+    <article class="pixel-panel shop-card shop-card--{{ item.rarity }}">
+      <div class="shop-card__icon shop-icon--{{ item.kind }} shop-icon--{{ item.rarity }}" aria-hidden="true"></div>
+      <h3 class="shop-card__name">{{ item.name }}</h3>
+      <span class="rarity rarity--{{ item.rarity }}">{{ item.get_rarity_display }}</span>
+      <p class="shop-card__effect">{{ item.effect_label }}</p>
+      <p class="shop-card__owned">Na mochila: <strong>{{ item.owned }}</strong></p>
+      <form class="shop-card__form" method="post" action="{% url 'shop_buy' item.pk %}">
+        {% csrf_token %}
+        <label class="shop-card__qty">
+          <span>Qtd.</span>
+          <input type="number" name="quantidade" value="1" min="1" max="{{ max_quantity }}" inputmode="numeric" required>
+        </label>
+        <button class="pixel-btn{% if not item.affordable %} pixel-btn--secondary{% endif %}" type="submit"
+                {% if not item.affordable %}title="Moedas insuficientes"{% endif %}>
+          <span class="shop-coin shop-coin--small" aria-hidden="true"></span>{{ item.price }}
+        </button>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

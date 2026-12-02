@@ -13,10 +13,13 @@ from django.views.decorators.http import require_POST
 from battles.experience import progress as xp_progress
 from battles.stats import calculate_hp, calculate_stat
 from jogadores.models import PerfilJogador
+from shop.economy import GACHA_COST, ShopError, spend_coins
 from .gacha import FAIXAS_RARIDADE_IV, calcular_raridade_de_iv, calcular_raridade_geral
 from .models import EspeciePokemon, PokemonCapturado
 from .services import capturar_pokemon
 from .evolution import evoluir, evolucoes_possiveis, proxima_evolucao
+from .starter import (STARTER_IV_RANGE, STARTER_LEVEL, StarterError, choose_starter,
+                      starter_regions)
 
 
 CAPTURE_COOLDOWN_SECONDS = 8
@@ -103,13 +106,18 @@ def pokedex_list(request):
 
 @login_required
 def gacha_view(request):
-	context = {}
+	perfil, _ = PerfilJogador.objects.get_or_create(usuario=request.user)
+	context = {'gacha_cost': GACHA_COST}
 	if request.method == 'POST':
 		especie = EspeciePokemon.objects.order_by('?').first()
 		if especie is None:
 			context['erro_captura'] = 'Ainda não há Pokémon disponíveis para captura.'
+		elif perfil.moedas < GACHA_COST:
+			context['erro_captura'] = (
+				f'Moedas insuficientes: a captura custa {GACHA_COST} e você tem {perfil.moedas}. '
+				'Vença batalhas para ganhar mais.'
+			)
 		else:
-			perfil, _ = PerfilJogador.objects.get_or_create(usuario=request.user)
 			cooldown_key = f'pokemon-capture-cooldown:{perfil.pk}'
 			now = time.time()
 			if not cache.add(cooldown_key, now, timeout=CAPTURE_COOLDOWN_SECONDS):
@@ -120,6 +128,12 @@ def gacha_view(request):
 					remaining = max(1, ceil(CAPTURE_COOLDOWN_SECONDS - (now - (last_capture or now))))
 					context['erro_captura'] = f'Aguarde {remaining} segundo(s) para iniciar outra captura.'
 					context['capture_cooldown_seconds'] = remaining
+			if 'erro_captura' not in context:
+				try:
+					spend_coins(perfil, GACHA_COST)   # confere de novo no banco (dois cliques ao mesmo tempo)
+				except ShopError as error:
+					cache.delete(cooldown_key)
+					context['erro_captura'] = str(error)
 			if 'erro_captura' not in context:
 				pokemon_capturado = capturar_pokemon(perfil, especie.id)
 				context['pokemon_capturado'] = pokemon_capturado
@@ -135,6 +149,8 @@ def gacha_view(request):
 					.values('nome', 'sprite_url')[:12]
 				)
 
+	context['moedas'] = perfil.moedas
+	context['sem_moedas'] = perfil.moedas < GACHA_COST
 	_, context['limpeza'] = _capture_cleanup_preview(request.user, request.GET)
 
 	return render(request, 'pokedex/gacha.html', context)
@@ -304,3 +320,34 @@ def evolve_pokemon(request, captura_id):
 		else:
 			messages.info(request, 'Este pokémon ainda não pode evoluir.')
 	return redirect('pokemon_detail', captura_id=captura.pk)
+
+
+@login_required
+def choose_starter_view(request):
+	"""Escolha única do pokémon inicial (pokedex/starter.py)."""
+	perfil = request.user.perfiljogador
+	if perfil.inicial_escolhido:
+		if request.method == 'POST':
+			messages.info(request, 'Você já escolheu seu pokémon inicial.')
+		return redirect('my_pokemons')
+
+	if request.method == 'POST':
+		especie_id = request.POST.get('especie', '')
+		especie = EspeciePokemon.objects.filter(pk=especie_id).first() if especie_id.isdigit() else None
+		if especie is None:
+			messages.error(request, 'Escolha um dos pokémon antes de confirmar.')
+			return redirect('choose_starter')
+		try:
+			pokemon = choose_starter(perfil, especie)
+		except StarterError as error:
+			messages.error(request, str(error))
+			return redirect('choose_starter')
+		messages.success(request, f'{especie.nome.title()} agora é seu parceiro! Que comece a jornada.')
+		return redirect('pokemon_detail', captura_id=pokemon.pk)
+
+	return render(request, 'pokedex/choose_starter.html', {
+		'regions': starter_regions(),
+		'starter_level': STARTER_LEVEL,
+		'iv_min': STARTER_IV_RANGE[0],
+		'iv_max': STARTER_IV_RANGE[1],
+	})

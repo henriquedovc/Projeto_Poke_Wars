@@ -129,6 +129,7 @@ def _side_context(participant, combatant):
         'hp_color': hp_color,
         'fainted': participant.current_hp <= 0,
         'xp_gained': participant.xp_gained,
+        'coins_gained': participant.coins_gained,
         'level_up': (participant.level_after or 0) > (participant.level_before or 0),
         'level_after': participant.level_after,
         'status': participant.status,

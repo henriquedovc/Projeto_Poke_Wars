@@ -363,6 +363,9 @@ class BattleServiceTests(TestCase):
 
         self.perfil = User.objects.create_user('ash', password='x').perfiljogador
         self.outro = User.objects.create_user('gary', password='x').perfiljogador
+        for perfil in (self.perfil, self.outro):
+            perfil.inicial_escolhido = True   # já passaram pela escolha do inicial (fase 2)
+            perfil.save(update_fields=['inicial_escolhido'])
 
         self.squirtle = EspeciePokemon.objects.create(
             pokeapi_id=7, nome='squirtle', tipo_primario='water',
@@ -609,6 +612,38 @@ class ExperienceBattleTests(BattleServiceTests):
         flee(battle, self.perfil)
         self.meu_squirtle.refresh_from_db()
         self.assertEqual(self.meu_squirtle.experiencia, 0)
+
+    def test_vencer_da_moedas(self):
+        from django.urls import reverse
+        self.charmander.raridade = 'raro'
+        self.charmander.save()
+        moedas_antes = self.perfil.moedas
+        battle = self._win(self._start(level=6))
+        meu = battle.participants.get(side=1)
+        self.assertEqual(meu.coins_gained, 26)   # (10 + 6/2) × 2
+        self.perfil.refresh_from_db()
+        self.assertEqual(self.perfil.moedas, moedas_antes + 26)
+        self.client.login(username='ash', password='x')
+        pagina = self.client.get(reverse('battle_detail', args=[battle.pk]))
+        self.assertContains(pagina, 'Você ganhou 26 moedas!')
+
+    def test_perder_ou_fugir_nao_da_moedas(self):
+        from .services import choose_move, flee
+        moedas_antes = self.perfil.moedas
+        flee(self._start(), self.perfil)
+        # Perder: Squirtle nv.2 contra Charmander nv.60
+        self.meu_squirtle.nivel = 2
+        self.meu_squirtle.save()
+        battle = self._start(level=60)
+        for _ in range(20):
+            choose_move(battle, self.perfil, self.tackle, rng=FakeRng())
+            battle.refresh_from_db()
+            if battle.status != 'active':
+                break
+        self.assertEqual(battle.winner_side, 2)
+        self.assertEqual(battle.participants.get(side=1).coins_gained, 0)
+        self.perfil.refresh_from_db()
+        self.assertEqual(self.perfil.moedas, moedas_antes)
 
 
 class EvolutionBattleTests(ExperienceBattleTests):

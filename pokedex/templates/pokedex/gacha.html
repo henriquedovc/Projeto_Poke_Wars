@@ -20,9 +20,10 @@
   <aside class="pixel-panel capture-info">
     <span class="eyebrow">SUA PRÓXIMA AVENTURA</span><h2>Uma Pokébola.<br>Uma surpresa.</h2>
     <p>Cada captura pode revelar um Pokémon diferente — dos comuns aos míticos.</p>
+    <p class="capture-cost">Custo: <strong>{{ gacha_cost }} moedas</strong> · Você tem <strong data-coin-balance>{{ moedas }}</strong>{% if sem_moedas %} · <a href="{% url 'battle_home' %}">vença batalhas</a> para ganhar mais{% endif %}</p>
     <form class="capture-form" method="post" action="{% url 'gacha' %}">
       {% csrf_token %}
-      <button class="pixel-btn" type="submit" data-capture{% if capture_cooldown_seconds %} disabled{% endif %}>◉ &nbsp; CAPTURAR</button>
+      <button class="pixel-btn" type="submit" data-capture{% if capture_cooldown_seconds %} disabled{% endif %}>◉ &nbsp; CAPTURAR ({{ gacha_cost }})</button>
     </form>
     <button class="pixel-btn pixel-btn--blue auto-capture-toggle" type="button" data-auto-capture aria-pressed="false">INICIAR AUTO CAPTURA</button>
     <p class="auto-capture-status" data-auto-capture-status role="status">Auto captura desligado</p>

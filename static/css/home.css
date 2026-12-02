@@ -76,20 +76,26 @@
   box-shadow: 0 0 0 4px var(--blue);
 }
 
+/* O texto quebra linha normalmente. A digitação (static/js/home.js) só esconde as
+ * letras ainda não "digitadas" com visibility, então o layout final já existe
+ * desde o início e nada é cortado. */
 .dialog-box__line {
-  width: calc(var(--chars) * 1ch);
-  max-width: 100%;
   margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
+  overflow-wrap: break-word;
   font-family: var(--font-pixel);
-  font-size: clamp(9px, 1.45vw, 14px);
+  font-size: clamp(10px, 1.45vw, 14px);
   line-height: 2.2;
-  animation: type-in calc(var(--chars) * 45ms) steps(var(--chars)) both;
 }
 
-.dialog-box__line--second {
-  animation-delay: calc(29 * 45ms + 450ms);
+.dialog-box__char--hidden { visibility: hidden; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* Setinha piscando: "tem mais" */
@@ -102,10 +108,12 @@
   border-left: 7px solid transparent;
   border-right: 7px solid transparent;
   border-top: 9px solid var(--red);
-  animation: next-blink 1s steps(2) 3.4s infinite both;
+  animation: next-blink 1s steps(2) infinite both;
 }
 
-@keyframes type-in { from { width: 0; } }
+/* Enquanto digita, a setinha fica escondida */
+.dialog-box.is-typing .dialog-box__next { visibility: hidden; animation: none; }
+
 @keyframes next-blink { 0% { opacity: 1; } 50% { opacity: 0; } }
 
 .title-screen__actions {
@@ -232,8 +240,6 @@
 
 @media (max-width: 560px) {
   .title-screen { padding: 30px 16px; }
-  /* tela estreita: o texto quebra em várias linhas, então não dá para "digitar" */
   .dialog-box { padding: 16px 18px 22px; }
-  .dialog-box__line { width: auto; white-space: normal; animation: none; }
   .title-screen__actions .pixel-btn { width: 100%; min-width: 0; }
 }

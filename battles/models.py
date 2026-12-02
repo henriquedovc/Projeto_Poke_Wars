@@ -73,6 +73,8 @@ class BattleParticipant(models.Model):
     xp_gained = models.PositiveIntegerField(default=0)
     level_before = models.PositiveSmallIntegerField(null=True, blank=True)
     level_after = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Moedas ganhas ao vencer um selvagem (regra em shop/economy.py -> battle_coins)
+    coins_gained = models.PositiveIntegerField(default=0)
     # Evolução no fim da batalha: lista de passos de pokedex/evolution.py -> evoluir()
     # (vazia = não evoluiu). Guardada pronta porque a tela mostra a animação a partir dela.
     evolution = models.JSONField(default=list, blank=True)

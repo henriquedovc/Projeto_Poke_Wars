@@ -25,4 +25,5 @@ urlpatterns = [
     path('', include('pokedex.urls')),
     path('', include('jogadores.urls')),
     path('', include('battles.urls')),
+    path('', include('shop.urls')),
 ]

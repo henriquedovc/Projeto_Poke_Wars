@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'jogadores',
     'pokedex',
     'battles',
+    'shop',
 ]
 
 MIDDLEWARE = [
@@ -54,6 +55,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'pokedex.middleware.StarterRequiredMiddleware',   # leva quem não tem inicial para a escolha
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 

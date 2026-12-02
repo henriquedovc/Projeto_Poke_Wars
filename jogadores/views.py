@@ -9,7 +9,7 @@ def register_view(request):
         if form.is_valid():
             usuario = form.save()
             login(request, usuario)  # já loga automaticamente após criar a conta
-            return redirect('home')
+            return redirect('choose_starter')   # primeiro passo do jogador novo
     else:
         form = RegistrationForm()
 

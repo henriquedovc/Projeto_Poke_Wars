@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path('pokedex/', views.pokedex_list, name='pokedex_list'),
+    path('inicial/', views.choose_starter_view, name='choose_starter'),
     path('capturar/', views.gacha_view, name='gacha'),
     path('meus-pokemons/', views.my_pokemons, name='my_pokemons'),
     path('meus-pokemons/deletar/', views.delete_filtered_captures, name='delete_filtered_captures'),

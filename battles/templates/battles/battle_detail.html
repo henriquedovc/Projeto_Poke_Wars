@@ -54,6 +54,9 @@
     {% if mine.xp_gained %}
       <p class="battle-log__xp">{{ mine.name }} ganhou {{ mine.xp_gained }} de XP!{% if mine.level_up %} Subiu para o nível {{ mine.level_after }}!{% endif %}</p>
     {% endif %}
+    {% if mine.coins_gained %}
+      <p class="battle-log__coins">Você ganhou {{ mine.coins_gained }} moedas! <a href="{% url 'shop' %}">Ir à loja</a></p>
+    {% endif %}
     {% for step in evolution %}
       <p class="battle-log__evolution">{{ evolution_name|default:step.de.nome }} evoluiu para {{ step.para.nome }}!{% if step.golpes_novos %} Golpes novos: {{ step.golpes_novos|join:', ' }}.{% endif %}</p>
     {% endfor %}

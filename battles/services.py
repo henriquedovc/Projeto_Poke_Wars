@@ -16,6 +16,7 @@ import random
 from django.db import transaction
 
 from pokedex.evolution import evoluir
+from shop.economy import add_coins, battle_coins
 
 from .battle import STRUGGLE, choose_best_move, run_turn
 from .combatant import (IV_PADRAO_SELVAGEM, combatant_from_captured,
@@ -205,7 +206,10 @@ def resolve_turn(battle, participants, rng=random):
 
 
 def _award_experience(battle, participants):
-    """No fim da batalha, cada pokemon de jogador ganha XP (quem perde ganha menos) e evolui se puder."""
+    """
+    No fim da batalha, cada pokemon de jogador ganha XP (quem perde ganha menos) e evolui se puder.
+    Quem vence um selvagem também ganha moedas (perder ou fugir = 0).
+    """
     for participant in participants:
         if participant.captured_pokemon is None:
             continue   # selvagem não ganha XP
@@ -217,7 +221,11 @@ def _award_experience(battle, participants):
         participant.level_before = level_before
         participant.level_after = level_after
         participant.evolution = evoluir(participant.captured_pokemon)
-        participant.save(update_fields=['xp_gained', 'level_before', 'level_after', 'evolution'])
+        if won and battle.mode == 'wild' and participant.player is not None:
+            participant.coins_gained = battle_coins(opponent.species, opponent.level)
+            add_coins(participant.player, participant.coins_gained)
+        participant.save(update_fields=['xp_gained', 'level_before', 'level_after', 'evolution',
+                                        'coins_gained'])
 
 
 def flee(battle, perfil):

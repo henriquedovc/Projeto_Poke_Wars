@@ -78,6 +78,8 @@ The zip also has a leftover `db.sqlite3` (unused, git-ignored) and `venv/` (must
 | `/meus-pokemons/deletar/` | `delete_filtered_captures` (POST) | same | yes |
 | `/meus-pokemons/<id>/` | `pokemon_detail` | `pokemon_detail` | yes |
 | `/registrar/` `/entrar/` `/sair/` | register / login / logout | — | — |
+| `/inicial/` | `choose_starter_view` | `choose_starter` | yes |
+| `/loja/` · `/loja/comprar/<id>/` (POST) | `shop_view` · `buy_item_view` | `shop` · `shop_buy` | yes |
 | `/admin/` | Django admin | — | superuser |
 
 ### 3.2 Layers
@@ -159,6 +161,16 @@ The current gacha becomes the **wild-Pokémon encounter** system (no longer inst
 - Pokémon **gain XP even when losing** (avoids a weak-team death loop).
 - **Starter:** one-time choice, **any region**, good stats.
 
+**User decisions (2026-12-02)**
+- Team of up to 6; the **player sets the entry order** (next one enters when one faints).
+- Auto battle = existing `simulate_battle` (real engine). Player can set an **auto-stop by wild rarity** to switch to manual battle.
+- Auto capture: player chooses **which wild rarities get a pokéball** and **which ball type per rarity**.
+- Catch chance = (capture_rate/255) × ball bonus × (1 − ⅔ × HP fraction), min 1%. Failed capture: default = can retry while the battle goes on (confirm in phase 3).
+- **New players start with no Pokémon** and must pick a starter (mandatory). Existing players don't get one.
+- Fainted = **unusable until healed at the Pokémon Center** (free over time or instant for coins). HP otherwise not carried between battles.
+- **Approved values:** win vs. wild = (10 + wild level/2) × species-rarity multiplier (comum 1, incomum 1.5, raro 2, épico 3, lendário 5, mítico 8); loss/flee 0. Pokéballs comum→mítica: price 20/50/120/300/800/3000, catch bonus ×1/1.5/2/3/4/guaranteed. Pokelures: uses 100/75/50/35/25/15, price 150/300/600/1200/2500/5000. Instant gacha 100 coins + 8 s cooldown. Heal: free after 10 min or instant for 20 + 1/level coins. Lure cooldown after a loss: 10 min. New player: 200 coins + 10 common pokéballs.
+- Phases (one thread each): 1 coins+inventory+shop+paid gacha · 2 starter · 3 wild encounter with random IVs + pokéballs · 4 team + faint + Pokémon Center · 5 pokelures · 6 auto battle + filters + team auto-select.
+
 ### 7.2 Battle engine (`battles/`)
 Review/test `stats.py`, `damage.py`, `combatant.py`; continue step **6.3 damage engine**; then turn order (speed + move priority), battle loop, wild AI, auto simulation, status moves; finally 1v1/2v2 player battles (turn-based over HTTP).
 
@@ -202,3 +214,15 @@ Django docs (tutorial, Models/QuerySet, Authentication, management commands, tes
 - Level-up evolutions happen at the official level. Item/trade/friendship/other triggers have no system yet → they become level evolutions at level 30 (or previous stage + 10, never before a level sibling, e.g. Slowking = Slowbro's 37). Shedinja ignored. Tyrogue uses Atk vs Def. Several options at the same level (Eevee) → fixed choice per Pokémon (its id).
 - Evolution keeps IVs/IV rarity, level, XP and nickname; stats recalculated from the new species; moves re-equipped from the new learnset; `evolucoes` counter +1; can chain several stages at once.
 - Evolves automatically at battle end (`BattleParticipant.evolution` JSON); EVOLUIR button on the detail page for Pokémon already above the level; detail page lists next evolutions. Animated "evolution moment" (`templates/_evolution_moment.html`, `static/js/evolution.js`, `static/css/evolution.css`) after battle and after the button. Migrations `pokedex/0008`, `battles/0005`.
+
+**2026-12-02 · Home dialog fix**
+- Home dialog box text was cut off (CSS width in `ch` + `nowrap`). Now `static/js/home.js` types it letter by letter with hidden spans, text wraps normally (desktop and mobile), full text without JS / with reduced motion.
+
+**2026-12-02 · Game loop phase 1 (coins + shop)**
+- New app `shop`: `Item` (pokéballs/pokelures by rarity, price, catch bonus, lure uses) and `InventoryItem` (per player); rules in `shop/economy.py`. `PerfilJogador.moedas` shown in the header. Shop page `/loja/` (`static/css/shop.css`).
+- Instant gacha costs 100 coins (no coins = no cooldown started). Winning a wild battle gives coins (`BattleParticipant.coins_gained`, shown on the battle screen).
+- Migrations `jogadores/0002`, `shop/0001-0002` (12 items + 200 coins/10 common balls to existing players; new players get it via signal), `battles/0006`. Item effects not used yet (phases 3 and 5).
+
+**2026-12-02 · Game loop phase 2 (starter)**
+- New players start with no Pokémon and must pick a starter at `/inicial/` (27 classic starters, Kanto→Paldea), once. It arrives at level 5 with every IV 21–31. Rules in `pokedex/starter.py`.
+- `PerfilJogador.inicial_escolhido`; until it's true, `pokedex/middleware.py` redirects gameplay pages (capture, team, battle, shop) to the choice; home and Pokédex stay open. Signup goes straight to the choice. Migration `jogadores/0003` marks players who already had Pokémon. Page: `choose_starter.html`, `static/css/starter.css`, `static/js/starter.js`.

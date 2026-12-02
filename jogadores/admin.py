@@ -1,7 +1,9 @@
 from django.contrib import admin
 
-# Register your models here.
-
 from .models import PerfilJogador
 
-admin.site.register(PerfilJogador)
+
+@admin.register(PerfilJogador)
+class PerfilJogadorAdmin(admin.ModelAdmin):
+    list_display = ('usuario', 'moedas', 'inicial_escolhido', 'data_criacao')
+    search_fields = ('usuario__username',)
