@@ -22,7 +22,8 @@ from .evolution import evoluir, evolucoes_possiveis, proxima_evolucao
 from .starter import (STARTER_IV_RANGE, STARTER_LEVEL, StarterError, choose_starter,
                       starter_regions)
 from .team import (FREE_HEAL_MINUTES, HEAL_BASE_COST, HEAL_COST_PER_LEVEL, TEAM_SIZE, TeamError,
-                   add_to_team, fainted, heal_cost, heal_now, move_in_team, remove_from_team, team)
+                   add_to_team, auto_select_team, fainted, heal_cost, heal_now, move_in_team,
+                   remove_from_team, team)
 
 
 CAPTURE_COOLDOWN_SECONDS = 8
@@ -405,6 +406,20 @@ def team_change(request, captura_id, acao):
 			move_in_team(captura, +1)
 	except TeamError as error:
 		messages.error(request, str(error))
+	return _voltar(request)
+
+
+@login_required
+@require_POST
+def team_auto_select(request):
+	"""Botão AUTO-SELECIONAR: a equipe vira os 6 não desmaiados com a maior soma de status."""
+	try:
+		equipe = auto_select_team(request.user.perfiljogador)
+	except TeamError as error:
+		messages.error(request, str(error))
+	else:
+		nomes = ', '.join(p.apelido or p.especie.nome for p in equipe)
+		messages.success(request, f'Equipe montada pelos maiores status: {nomes}.')
 	return _voltar(request)
 
 

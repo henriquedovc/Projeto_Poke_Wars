@@ -124,14 +124,22 @@
   {% endfor %}
 </ul>
 {% endif %}
-<form method="post" action="{% url 'battle_flee' battle.pk %}" class="battle-actions">
-  {% csrf_token %}
-  <button class="pixel-btn pixel-btn--secondary" type="submit">FUGIR</button>
-</form>
+<div class="battle-actions">
+  <form method="post" action="{% url 'battle_auto' battle.pk %}">
+    {% csrf_token %}
+    <button class="pixel-btn pixel-btn--blue" type="submit" title="Termina esta batalha no automático, usando suas regras de captura da auto-batalha">AUTO</button>
+  </form>
+  <form method="post" action="{% url 'battle_flee' battle.pk %}">
+    {% csrf_token %}
+    <button class="pixel-btn pixel-btn--secondary" type="submit">FUGIR</button>
+  </form>
+  <a class="auto-link" href="{% url 'auto_battle' %}">Regras da auto-batalha</a>
+</div>
 {% else %}
 <div class="battle-actions">
   {% if battle.caught_pokemon %}<a class="pixel-btn pixel-btn--blue" href="{% url 'pokemon_detail' battle.caught_pokemon.pk %}">VER {{ opponent.name|upper }}</a>{% endif %}
   <a class="pixel-btn" href="{% url 'team' %}">VOLTAR À EQUIPE</a>
+  <a class="pixel-btn pixel-btn--secondary" href="{% url 'auto_battle' %}">AUTO-BATALHA</a>
   {% if battle.status == 'finished' and battle.winner_side != 1 %}<a class="pixel-btn pixel-btn--secondary" href="{% url 'pokemon_center' %}">CENTRO POKÉMON</a>{% endif %}
 </div>
 {% endif %}

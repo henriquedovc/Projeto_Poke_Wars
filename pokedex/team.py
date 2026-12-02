@@ -10,6 +10,7 @@ Regras:
     grátis depois de 10 minutos (desmaiado_ate passa e ele volta sozinho)
     ou na hora por 20 + 1 moeda por nível.
 - Pokémon novo (inicial, captura com pokébola, gacha) entra na equipe se tiver vaga.
+- Fase 6: auto_select_team monta a equipe com os 6 não desmaiados de maior soma de status.
 """
 from datetime import timedelta
 
@@ -17,6 +18,7 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
+from battles.stats import calculate_hp, calculate_stat
 from shop.economy import ShopError, spend_coins
 
 from .models import PokemonCapturado
@@ -147,3 +149,41 @@ def heal_now(perfil, pokemons):
     for pokemon in pokemons:
         pokemon.desmaiado_ate = None
     return total
+
+
+# ---------- auto-selecionar a equipe (fase 6) ----------
+
+def stat_total(pokemon):
+    """Soma dos 6 status do pokémon no nível atual (mesma conta da página de detalhes)."""
+    species = pokemon.especie
+    total = calculate_hp(species.hp_base, pokemon.iv_hp, pokemon.nivel)
+    for base, iv in (
+        (species.ataque_base, pokemon.iv_ataque),
+        (species.defesa_base, pokemon.iv_defesa),
+        (species.ataque_especial_base, pokemon.iv_ataque_especial),
+        (species.defesa_especial_base, pokemon.iv_defesa_especial),
+        (species.velocidade_base, pokemon.iv_velocidade),
+    ):
+        total += calculate_stat(base, iv, pokemon.nivel)
+    return total
+
+
+def auto_select_team(perfil):
+    """
+    Monta a equipe sozinho: os 6 pokémon NÃO desmaiados com a maior soma de status,
+    do mais forte (entra primeiro) para o mais fraco. Quem estava na equipe e ficou de fora
+    volta para a coleção. Devolve a nova equipe (lista, na ordem).
+    """
+    now = timezone.now()
+    ready = [p for p in PokemonCapturado.objects.filter(jogador=perfil).select_related('especie')
+             if p.desmaiado_ate is None or p.desmaiado_ate <= now]
+    if not ready:
+        raise TeamError('Nenhum pokémon pronto para batalhar: cure os desmaiados no Centro Pokémon.')
+    ready.sort(key=lambda p: (-stat_total(p), -p.nivel, p.pk))
+    chosen = ready[:TEAM_SIZE]
+    with transaction.atomic():
+        PokemonCapturado.objects.filter(jogador=perfil).update(posicao_equipe=None)
+        for position, pokemon in enumerate(chosen, start=1):
+            PokemonCapturado.objects.filter(pk=pokemon.pk).update(posicao_equipe=position)
+            pokemon.posicao_equipe = position
+    return chosen

@@ -40,6 +40,15 @@ IV_KEYS = ('iv_hp', 'iv_ataque', 'iv_defesa',
            'iv_ataque_especial', 'iv_defesa_especial', 'iv_velocidade')
 
 
+# O selvagem aparece num nível parecido com o do seu pokemon: de 2 abaixo até 1 acima.
+WILD_LEVEL_RANGE = (-2, 1)
+
+
+def roll_wild_level(lead_level, rng=random):
+    """Nível do selvagem a partir do nível de quem abre a batalha (nunca menos que 1)."""
+    return max(1, lead_level + rng.randint(*WILD_LEVEL_RANGE))
+
+
 class BattleError(Exception):
     """Erro de regra da batalha (ex.: golpe que o pokemon não conhece). A view mostra a mensagem."""
 

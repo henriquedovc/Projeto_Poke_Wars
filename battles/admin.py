@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Battle, BattleAction, BattleParticipant
+from .models import AutoBattleRun, AutoBattleSettings, Battle, BattleAction, BattleParticipant
 
 
 class BattleParticipantInline(admin.TabularInline):
@@ -21,3 +21,14 @@ class BattleAdmin(admin.ModelAdmin):
     list_display = ('id', 'mode', 'status', 'turn', 'winner_side', 'created_at')
     list_filter = ('mode', 'status')
     inlines = [BattleParticipantInline, BattleActionInline]
+
+
+@admin.register(AutoBattleSettings)
+class AutoBattleSettingsAdmin(admin.ModelAdmin):
+    list_display = ('player', 'encounters')
+
+
+@admin.register(AutoBattleRun)
+class AutoBattleRunAdmin(admin.ModelAdmin):
+    list_display = ('id', 'player', 'requested', 'stop_reason', 'created_at')
+    list_filter = ('stop_reason',)

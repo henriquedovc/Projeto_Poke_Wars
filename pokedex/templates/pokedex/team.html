@@ -47,12 +47,16 @@
   <form method="post" action="{% url 'start_wild_battle' %}">{% csrf_token %}
     <button class="pixel-btn" type="submit">BATALHAR CONTRA SELVAGEM</button>
   </form>
+  <a class="pixel-btn pixel-btn--secondary" href="{% url 'auto_battle' %}">AUTO-BATALHA</a>
   {% elif equipe %}
   <p class="team-hint">Toda a equipe está desmaiada.</p>
   {% else %}
   <p class="team-hint">Coloque pelo menos um pokémon na equipe para batalhar.</p>
   {% endif %}
   <a class="pixel-btn pixel-btn--blue" href="{% url 'pokemon_center' %}">CENTRO POKÉMON</a>
+  <form method="post" action="{% url 'team_auto_select' %}">{% csrf_token %}
+    <button class="pixel-btn pixel-btn--blue" type="submit" title="Os 6 pokémon não desmaiados com a maior soma de status, do mais forte para o mais fraco">AUTO-SELECIONAR EQUIPE</button>
+  </form>
 </div>
 <p class="team-hint team-lure">{% if active_lure %}<span class="nav-lure__icon nav-lure--{{ active_lure.item.rarity }}" aria-hidden="true"></span> {{ active_lure.item.name }} ativa: mais {{ active_lure.uses_left }} encontros com selvagens mais raros.{% else %}Nenhuma pokelure ativa.{% endif %} <a href="{% url 'shop' %}#shop-pokelure">{% if active_lure %}Trocar{% else %}Ativar uma{% endif %}</a></p>
 <p class="team-hint">Pokémon desmaiado não batalha: volta sozinho em {{ free_heal_minutes }} minutos ou é curado na hora no Centro Pokémon.</p>

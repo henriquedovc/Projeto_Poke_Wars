@@ -1,5 +1,3 @@
-import random
-
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
@@ -11,15 +9,13 @@ from pokedex.team import next_ready, team
 from shop.lures import roll_wild_encounter
 from shop.models import InventoryItem, Item
 
+from . import auto
 from .capture import catch_chance, chance_label
 from .damage import SELF_TARGETS
-from .models import Battle
-from .services import (IV_KEYS, BattleError, choose_move, flee, start_wild_battle, throw_ball,
-                       to_combatant)
+from .models import AutoBattleRun, Battle
+from .services import (IV_KEYS, BattleError, choose_move, flee, roll_wild_level, start_wild_battle,
+                       throw_ball, to_combatant)
 from .variable_power import is_special_damage_move
-
-# O selvagem aparece num nível parecido com o do seu pokemon: de 2 abaixo até 1 acima.
-WILD_LEVEL_RANGE = (-2, 1)
 
 CATEGORY_LABELS = {'fisico': 'Físico', 'especial': 'Especial', 'status': 'Status'}
 # Etiqueta curta de condição, como nos jogos
@@ -68,7 +64,7 @@ def start_wild_battle_view(request):
     if wild_species is None:
         messages.error(request, "A Pokédex ainda está vazia: não há selvagens para encontrar.")
         return redirect('team')
-    wild_level = max(1, lead.nivel + random.randint(*WILD_LEVEL_RANGE))
+    wild_level = roll_wild_level(lead.nivel)
     try:
         battle = start_wild_battle(perfil, lead, wild_species, wild_level, wild_ivs, lure=lure)
     except BattleError as error:
@@ -343,4 +339,97 @@ def throw_ball_view(request, battle_id):
         throw_ball(battle, request.user.perfiljogador, ball)
     except BattleError as error:
         messages.error(request, str(error))
+    return redirect('battle_detail', battle_id=battle.pk)
+
+
+# ---------- auto-batalha (fase 6, regras em battles/auto.py) ----------
+
+@login_required
+def auto_battle_view(request):
+    """Página da auto-batalha: configuração (parada e captura por raridade) e o botão de começar."""
+    perfil = request.user.perfiljogador
+    if request.method == 'POST':
+        auto.save_settings(
+            perfil,
+            stop_species=request.POST.getlist('stop_species'),
+            stop_iv=request.POST.getlist('stop_iv'),
+            capture_species={r: request.POST.get(f'capture_species_{r}', '') for r in auto.RARITY_ORDER},
+            capture_iv={r: request.POST.get(f'capture_iv_{r}', '') for r in auto.RARITY_ORDER},
+            encounters=request.POST.get('encounters'),
+        )
+        messages.success(request, "Configuração da auto-batalha salva.")
+        return redirect('auto_battle')
+
+    settings = auto.get_settings(perfil)
+    owned = dict(InventoryItem.objects.filter(player=perfil, item__kind=Item.KIND_POKEBALL)
+                 .values_list('item__rarity', 'quantity'))
+    balls = [{'item': item, 'quantity': owned.get(item.rarity, 0)}
+             for item in Item.objects.filter(kind=Item.KIND_POKEBALL).order_by('price')]
+    rows = [{
+        'rarity': rarity,
+        'label': label,
+        'stop_species': rarity in settings.stop_species,
+        'stop_iv': rarity in settings.stop_iv,
+        'capture_species': settings.capture_species.get(rarity, ''),
+        'capture_iv': settings.capture_iv.get(rarity, ''),
+    } for rarity, label in EspeciePokemon.RARIDADE_CHOICES]
+    return render(request, 'battles/auto_battle.html', {
+        'settings': settings,
+        'rows': rows,
+        'balls': balls,
+        'max_encounters': auto.MAX_ENCOUNTERS,
+        'equipe': list(team(perfil)),
+        'pode_batalhar': next_ready(perfil) is not None,
+        'active_battle': _active_battle(perfil),
+        'runs': AutoBattleRun.objects.filter(player=perfil)[:5],
+    })
+
+
+@login_required
+@require_POST
+def auto_battle_start(request):
+    """Começa uma rodada: vários encontros seguidos no automático, depois mostra o resumo."""
+    perfil = request.user.perfiljogador
+    try:
+        run = auto.run_auto(perfil, request.POST.get('encounters'))
+    except BattleError as error:
+        messages.error(request, str(error))
+        active = _active_battle(perfil)
+        if active:
+            return redirect('battle_detail', battle_id=active.pk)
+        return redirect('auto_battle')
+    return redirect('auto_battle_summary', run_id=run.pk)
+
+
+@login_required
+def auto_battle_summary(request, run_id):
+    run = get_object_or_404(AutoBattleRun, pk=run_id, player=request.user.perfiljogador)
+    stopped = run.stopped_battle if run.stopped_battle and run.stopped_battle.status == 'active' else None
+    return render(request, 'battles/auto_summary.html', {
+        'run': run,
+        'totals': run.totals,
+        'stopped': stopped,
+        'stopped_result': run.results[-1] if stopped and run.results else None,
+    })
+
+
+@login_required
+@require_POST
+def battle_auto_view(request, battle_id):
+    """Botão AUTO na tela de batalha: termina esta batalha no automático (com a regra de captura)."""
+    battle = _get_my_battle(request, battle_id)
+    if battle.status != 'active':
+        messages.error(request, "Essa batalha já terminou.")
+        return redirect('battle_detail', battle_id=battle.pk)
+    try:
+        result = auto.auto_fight(battle, request.user.perfiljogador)
+    except BattleError as error:
+        messages.error(request, str(error))
+        return redirect('battle_detail', battle_id=battle.pk)
+    text = f"Auto-batalha: {result['outcome_label'].lower()} em {result['turns']} turno(s)."
+    if result['balls']:
+        text += f" Pokébolas usadas: {len(result['balls'])}."
+    for note in result['notes']:
+        text += f' {note}'
+    messages.info(request, text)
     return redirect('battle_detail', battle_id=battle.pk)

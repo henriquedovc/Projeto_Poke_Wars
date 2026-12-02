@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block titulo %}Resumo da auto-batalha • Pokemon Battle{% endblock %}
+{% block conteudo %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">AUTO-BATALHA #{{ run.pk }}</span>
+    <h1 class="page-title">Resumo</h1>
+    <p class="page-subtitle">{{ run.results|length }} de {{ run.requested }} encontro(s). {{ run.get_stop_reason_display }}.</p>
+  </div>
+  <span class="count-chip">+{{ totals.coins }} MOEDAS</span>
+</section>
+
+<ul class="auto-totals" aria-label="Totais da rodada">
+  <li class="pixel-panel"><strong>{{ totals.won }}</strong><span>Vitórias</span></li>
+  <li class="pixel-panel"><strong>{{ totals.captured }}</strong><span>Capturas</span></li>
+  <li class="pixel-panel"><strong>{{ totals.lost }}</strong><span>Derrotas</span></li>
+  <li class="pixel-panel"><strong>{{ totals.xp }}</strong><span>XP da equipe</span></li>
+  <li class="pixel-panel"><strong>{{ totals.balls }}</strong><span>Pokébolas usadas</span></li>
+</ul>
+
+{% if stopped %}
+<section class="pixel-panel auto-stopped" aria-live="polite">
+  {% if stopped_result.sprite %}<img src="{{ stopped_result.sprite }}" alt="">{% endif %}
+  <div>
+    <p class="auto-stopped__title">Um {{ stopped_result.species }} selvagem apareceu!</p>
+    <p class="team-hint">Espécie <span class="rarity rarity--{{ stopped_result.species_rarity }}">{{ stopped_result.species_rarity_label }}</span> · IV <span class="rarity rarity--{{ stopped_result.iv_rarity }}">{{ stopped_result.iv_rarity_label }}</span>: a auto-batalha parou para você lutar.</p>
+  </div>
+  <a class="pixel-btn" href="{% url 'battle_detail' stopped.pk %}">LUTAR AGORA</a>
+</section>
+{% endif %}
+
+<ol class="auto-results">
+  {% for result in run.results %}
+  <li class="pixel-panel auto-result auto-result--{{ result.outcome }}">
+    <div class="auto-result__sprite">{% if result.sprite %}<img src="{{ result.sprite }}" alt="" loading="lazy">{% endif %}</div>
+    <div class="auto-result__body">
+      <p class="auto-result__title">{{ result.species }} <span>NV. {{ result.level }}</span></p>
+      <p class="auto-result__tags"><span class="rarity rarity--{{ result.species_rarity }}" title="Raridade da espécie">{{ result.species_rarity_label }}</span> <span class="rarity rarity--{{ result.iv_rarity }}" title="Raridade dos IVs">IV {{ result.iv_rarity_label }}</span>{% if result.lure %} <span class="auto-result__lure">{{ result.lure }}</span>{% endif %}</p>
+      <p class="auto-result__line">
+        {% if result.outcome != 'stopped' %}{{ result.turns }} turno(s){% endif %}
+        {% if result.coins %} · +{{ result.coins }} moedas{% endif %}
+        {% if result.xp %} · +{{ result.xp }} XP{% endif %}
+        {% if result.balls %} · {{ result.balls|length }} pokébola(s): {{ result.balls|join:', ' }}{% endif %}
+      </p>
+      {% for member in result.team %}{% if member.level_up or member.evolved_to or member.fainted %}
+      <p class="auto-result__line">{{ member.name }}{% if member.level_up %} subiu para o NV. {{ member.level_up }}{% endif %}{% if member.evolved_to %} e evoluiu para {{ member.evolved_to|join:' → ' }}{% endif %}{% if member.fainted %} (desmaiou){% endif %}</p>
+      {% endif %}{% endfor %}
+      {% for note in result.notes %}<p class="auto-result__line auto-result__note">{{ note }}</p>{% endfor %}
+    </div>
+    <div class="auto-result__outcome">
+      <span class="auto-outcome auto-outcome--{{ result.outcome }}">{{ result.outcome_label }}</span>
+      {% if result.caught_id %}<a class="auto-link" href="{% url 'pokemon_detail' result.caught_id %}">Ver</a>{% elif result.outcome != 'stopped' %}<a class="auto-link" href="{% url 'battle_detail' result.battle_id %}">Batalha</a>{% endif %}
+    </div>
+  </li>
+  {% empty %}
+  <li class="team-hint">Nenhum encontro.</li>
+  {% endfor %}
+</ol>
+
+<div class="team-actions">
+  <a class="pixel-btn" href="{% url 'auto_battle' %}">NOVA RODADA</a>
+  <a class="pixel-btn pixel-btn--blue" href="{% url 'team' %}">EQUIPE</a>
+  {% if totals.lost %}<a class="pixel-btn pixel-btn--secondary" href="{% url 'pokemon_center' %}">CENTRO POKÉMON</a>{% endif %}
+</div>
+{% endblock %}

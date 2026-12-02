@@ -142,3 +142,71 @@ class BattleAction(models.Model):
 
     def __str__(self):
         return f"T{self.turn}: {self.move_name} causou {self.damage}"
+
+
+# ---------- auto-batalha (fase 6, regras em battles/auto.py) ----------
+
+def _default_stop_species():
+    return ['lendario', 'mitico']
+
+
+class AutoBattleSettings(models.Model):
+    """
+    Configuração da auto-batalha de cada jogador (uma linha por jogador, criada na primeira visita).
+    Usa as mesmas raridades dos filtros do site (raridade da espécie e raridade geral dos IVs).
+        stop_species / stop_iv       -> raridades do selvagem que PARAM a auto-batalha
+                                        (o jogador luta essa batalha no manual)
+        capture_species / capture_iv -> {raridade do selvagem: raridade da pokébola}: depois de
+                                        enfraquecer o selvagem, a auto-batalha joga essa pokébola
+        encounters                   -> quantos encontros cada auto-batalha faz (1 a 20)
+    """
+    player = models.OneToOneField(PerfilJogador, on_delete=models.CASCADE, related_name='auto_settings')
+    stop_species = models.JSONField(default=_default_stop_species, blank=True)
+    stop_iv = models.JSONField(default=list, blank=True)
+    capture_species = models.JSONField(default=dict, blank=True)
+    capture_iv = models.JSONField(default=dict, blank=True)
+    encounters = models.PositiveSmallIntegerField(default=10)
+
+    def __str__(self):
+        return f'Auto-batalha de {self.player}'
+
+
+class AutoBattleRun(models.Model):
+    """
+    Uma rodada de auto-batalha: vários encontros seguidos, para mostrar o resumo depois.
+    results = um dicionário por encontro (ver battles/auto.py -> _summary).
+    stop_reason: 'done' (fez todos), 'stop_rule' (apareceu uma raridade que para),
+    'team_fainted' (a equipe desmaiou) ou 'no_wild' (Pokédex vazia).
+    """
+    STOP_REASONS = [
+        ('done', 'Fez todos os encontros'),
+        ('stop_rule', 'Parou para você lutar'),
+        ('team_fainted', 'Equipe desmaiada'),
+        ('no_wild', 'Sem selvagens'),
+    ]
+    player = models.ForeignKey(PerfilJogador, on_delete=models.CASCADE, related_name='auto_runs')
+    created_at = models.DateTimeField(auto_now_add=True)
+    requested = models.PositiveSmallIntegerField()
+    results = models.JSONField(default=list, blank=True)
+    stop_reason = models.CharField(max_length=20, choices=STOP_REASONS, default='done')
+    # Batalha que ficou aberta para o jogador lutar no manual (stop_reason 'stop_rule')
+    stopped_battle = models.ForeignKey(Battle, on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name='+')
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Auto-batalha #{self.pk} de {self.player} ({len(self.results)} encontros)'
+
+    @property
+    def totals(self):
+        """Somatório para o topo do resumo."""
+        totals = {'won': 0, 'lost': 0, 'captured': 0, 'fled': 0, 'coins': 0, 'xp': 0, 'balls': 0}
+        for result in self.results:
+            if result['outcome'] in totals:
+                totals[result['outcome']] += 1
+            totals['coins'] += result.get('coins', 0)
+            totals['xp'] += result.get('xp', 0)
+            totals['balls'] += len(result.get('balls', []))
+        return totals

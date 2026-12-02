@@ -218,3 +218,44 @@ class TeamViewTests(TeamTestBase):
         self.assertContains(resposta, 'Moedas insuficientes')
         a.refresh_from_db()
         self.assertTrue(a.desmaiado)
+
+
+class AutoSelectTeamTests(TeamTestBase):
+    """Fase 6: AUTO-SELECIONAR monta a equipe com os 6 não desmaiados de maior soma de status."""
+
+    def test_maiores_status_em_ordem_e_sem_desmaiados(self):
+        from .team import auto_select_team, stat_total
+        pokemons = [self.novo(nivel=n) for n in (5, 40, 12, 30, 8, 25, 18, 50)]
+        desmaiado = pokemons[-1]            # o mais forte, mas desmaiado: fica de fora
+        faint(desmaiado)
+        add_to_team(pokemons[0])            # o mais fraco estava na equipe: sai
+        equipe = auto_select_team(self.perfil)
+        self.assertEqual([p.nivel for p in equipe], [40, 30, 25, 18, 12, 8])
+        self.assertEqual(self.ordem(), [p.pk for p in equipe])
+        self.assertEqual([p.posicao_equipe for p in team(self.perfil)], [1, 2, 3, 4, 5, 6])
+        pokemons[0].refresh_from_db()
+        self.assertIsNone(pokemons[0].posicao_equipe)
+        self.assertGreater(stat_total(equipe[0]), stat_total(equipe[1]))
+
+    def test_iv_conta_no_mesmo_nivel(self):
+        from .team import auto_select_team
+        fraco = self.novo(nivel=20)
+        forte = PokemonCapturado.objects.create(jogador=self.perfil, especie=self.especie, nivel=20,
+                                                iv_hp=31, iv_ataque=31, iv_velocidade=31)
+        self.assertEqual([p.pk for p in auto_select_team(self.perfil)], [forte.pk, fraco.pk])
+
+    def test_todos_desmaiados(self):
+        from .team import auto_select_team
+        faint(self.novo())
+        with self.assertRaises(TeamError):
+            auto_select_team(self.perfil)
+
+    def test_botao(self):
+        self.client.force_login(self.perfil.usuario)
+        a, b = self.novo(nivel=3), self.novo(nivel=9)
+        response = self.client.post(reverse('team_auto_select'))
+        self.assertRedirects(response, reverse('team'))
+        self.assertEqual(self.ordem(), [b.pk, a.pk])
+        page = self.client.get(reverse('team'))
+        self.assertContains(page, 'AUTO-SELECIONAR EQUIPE')
+        self.assertContains(page, reverse('auto_battle'))

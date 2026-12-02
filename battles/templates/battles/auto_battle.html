@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block titulo %}Auto-batalha • Pokemon Battle{% endblock %}
+{% block conteudo %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">BATALHA AUTOMÁTICA</span>
+    <h1 class="page-title">Auto-batalha</h1>
+    <p class="page-subtitle">Sua equipe enfrenta vários selvagens seguidos, com as mesmas regras da batalha manual. Você escolhe quando ela para e o que ela captura.</p>
+  </div>
+  <span class="count-chip">ATÉ {{ max_encounters }} ENCONTROS</span>
+</section>
+
+{% if active_battle %}
+<p class="pixel-panel auto-notice">Você tem uma batalha em andamento. <a href="{% url 'battle_detail' active_battle.pk %}">Voltar para ela</a> (lá dá para terminá-la com o botão AUTO).</p>
+{% endif %}
+
+<section class="pixel-panel auto-start" aria-labelledby="auto-start-title">
+  <div class="auto-start__team">
+    <h2 class="auto-section-title" id="auto-start-title">Equipe</h2>
+    {% if equipe %}
+    <ol class="auto-team">
+      {% for pokemon in equipe %}
+      <li class="auto-team__member{% if pokemon.desmaiado %} is-fainted{% endif %}" title="{{ pokemon.apelido|default:pokemon.especie.nome }}, NV. {{ pokemon.nivel }}{% if pokemon.desmaiado %} (desmaiado){% endif %}">
+        {% if pokemon.especie.sprite_url %}<img src="{{ pokemon.especie.sprite_url }}" alt="">{% endif %}
+        <span>{{ pokemon.apelido|default:pokemon.especie.nome }}</span>
+        <span class="auto-team__level">NV. {{ pokemon.nivel }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="team-hint">Sua equipe está vazia.</p>
+    {% endif %}
+    <div class="auto-start__team-actions">
+      <form method="post" action="{% url 'team_auto_select' %}">{% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'auto_battle' %}">
+        <button class="pixel-btn pixel-btn--blue" type="submit" title="Os 6 pokémon não desmaiados com a maior soma de status">AUTO-SELECIONAR EQUIPE</button>
+      </form>
+      <a class="auto-link" href="{% url 'team' %}">Montar na mão</a>
+    </div>
+  </div>
+
+  <form method="post" action="{% url 'auto_battle_start' %}" class="auto-start__go">{% csrf_token %}
+    <label class="auto-field">
+      <span>Encontros nesta rodada</span>
+      <input type="number" name="encounters" min="1" max="{{ max_encounters }}" value="{{ settings.encounters }}">
+    </label>
+    <button class="pixel-btn" type="submit"{% if not pode_batalhar or active_battle %} disabled{% endif %}>COMEÇAR AUTO-BATALHA</button>
+    {% if not pode_batalhar %}<p class="team-hint">{% if equipe %}Toda a equipe está desmaiada. <a href="{% url 'pokemon_center' %}">Centro Pokémon</a>{% else %}Coloque pelo menos um pokémon na equipe.{% endif %}</p>{% endif %}
+    <p class="team-hint">Cada encontro gasta 1 uso da pokelure ativa. Se a equipe inteira desmaiar, a rodada acaba (e a pokelure se perde).</p>
+  </form>
+</section>
+
+<form method="post" class="pixel-panel auto-settings" aria-labelledby="auto-settings-title">
+  {% csrf_token %}
+  <h2 class="auto-section-title" id="auto-settings-title">Regras por raridade do selvagem</h2>
+  <p class="team-hint auto-settings__hint"><strong>Parar</strong>: a auto-batalha para antes de lutar e você enfrenta esse selvagem no manual. <strong>Capturar</strong>: ela enfraquece o selvagem e joga a pokébola escolhida. Se ela acabar, usa a melhor mais fraca que você tiver (nunca uma mais cara). Parar vence capturar.</p>
+  <div class="auto-table-wrap">
+    <table class="auto-table">
+      <thead>
+        <tr>
+          <th scope="col">Raridade</th>
+          <th scope="col">Parar (espécie)</th>
+          <th scope="col">Parar (IV)</th>
+          <th scope="col">Capturar (espécie)</th>
+          <th scope="col">Capturar (IV)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <th scope="row"><span class="rarity rarity--{{ row.rarity }}">{{ row.label }}</span></th>
+          <td data-label="Parar (espécie)"><input type="checkbox" name="stop_species" value="{{ row.rarity }}" aria-label="Parar quando a espécie for {{ row.label }}"{% if row.stop_species %} checked{% endif %}></td>
+          <td data-label="Parar (IV)"><input type="checkbox" name="stop_iv" value="{{ row.rarity }}" aria-label="Parar quando o IV for {{ row.label }}"{% if row.stop_iv %} checked{% endif %}></td>
+          <td data-label="Capturar (espécie)">
+            <select name="capture_species_{{ row.rarity }}" aria-label="Pokébola para espécie {{ row.label }}">
+              <option value="">Não capturar</option>
+              {% for ball in balls %}<option value="{{ ball.item.rarity }}"{% if row.capture_species == ball.item.rarity %} selected{% endif %}>{{ ball.item.name }} ({{ ball.quantity }})</option>{% endfor %}
+            </select>
+          </td>
+          <td data-label="Capturar (IV)">
+            <select name="capture_iv_{{ row.rarity }}" aria-label="Pokébola para IV {{ row.label }}">
+              <option value="">Não capturar</option>
+              {% for ball in balls %}<option value="{{ ball.item.rarity }}"{% if row.capture_iv == ball.item.rarity %} selected{% endif %}>{{ ball.item.name }} ({{ ball.quantity }})</option>{% endfor %}
+            </select>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <label class="auto-field auto-field--inline">
+    <span>Encontros por rodada (padrão)</span>
+    <input type="number" name="encounters" min="1" max="{{ max_encounters }}" value="{{ settings.encounters }}">
+  </label>
+  <button class="pixel-btn pixel-btn--secondary" type="submit">SALVAR REGRAS</button>
+</form>
+
+{% if runs %}
+<section class="auto-history" aria-labelledby="auto-history-title">
+  <h2 class="auto-section-title" id="auto-history-title">Últimas rodadas</h2>
+  <ul class="auto-history__list">
+    {% for run in runs %}
+    {% with t=run.totals %}
+    <li><a href="{% url 'auto_battle_summary' run.pk %}">#{{ run.pk }} · {{ run.results|length }} encontro(s) · {{ t.won }} vitória(s), {{ t.captured }} captura(s), {{ t.lost }} derrota(s) · +{{ t.coins }} moedas</a> <span class="auto-history__reason">{{ run.get_stop_reason_display }}</span></li>
+    {% endwith %}
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
