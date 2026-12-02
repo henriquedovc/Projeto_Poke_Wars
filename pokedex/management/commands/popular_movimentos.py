@@ -2,6 +2,21 @@ from django.core.management.base import BaseCommand
 from pokedex.models import EspeciePokemon, Move, EspecieMovimento
 from pokedex.pokeapi_client import buscar_pokemon, buscar_movimento, extrair_learnset_level_up
 
+# A PokeAPI usa nomes em inglês para a categoria do golpe (damage_class),
+# mas o model Move usa os valores em português definidos em CATEGORIA_CHOICES.
+CATEGORIA_POKEAPI_PARA_MODEL = {
+    'physical': 'fisico',
+    'special': 'especial',
+    'status': 'status',
+}
+
+
+def converter_categoria(damage_class):
+    """Converte o damage_class da PokeAPI (pode vir None) para o valor do model."""
+    if not damage_class:
+        return 'status'
+    return CATEGORIA_POKEAPI_PARA_MODEL.get(damage_class['name'], 'status')
+
 
 class Command(BaseCommand):
     help = "Popula golpes (Move) e o learnset (EspecieMovimento) a partir da PokeAPI"
@@ -25,7 +40,7 @@ class Command(BaseCommand):
                             pokeapi_id=dados_golpe['id'],
                             nome=dados_golpe['name'],
                             tipo=dados_golpe['type']['name'],
-                            categoria=dados_golpe['damage_class']['name'] if dados_golpe['damage_class'] else 'status',
+                            categoria=converter_categoria(dados_golpe['damage_class']),
                             poder=dados_golpe['power'],
                             precisao=dados_golpe['accuracy'],
                             pp=dados_golpe['pp'] or 10,
