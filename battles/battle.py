@@ -19,8 +19,8 @@ from .combatant import BattleMove
 from .damage import SELF_TARGETS, STATUS_IMMUNE_TYPES, STATUS_INFLICTED, effective_stat, use_move
 from .effects import has_type, is_grounded, status_blocked
 from .field import Field
-from .move_data import (CHARGE_MOVES, CONSECUTIVE_PROTECT, FIRST_TURN_MOVES, RECHARGE_MOVES,
-                        SELF_KO_MOVES, SEMI_INVULNERABLE_MOVES)
+from .move_data import (CHARGE_MOVES, CONSECUTIVE_PROTECT, FIRST_TURN_MOVES, PIVOT_MOVES,
+                        RECHARGE_MOVES, SELF_KO_MOVES, SEMI_INVULNERABLE_MOVES)
 from .type_chart import get_stab, get_type_multiplier
 from .variable_power import estimated_power
 from .volatile import (can_act, clear_lock, end_of_turn_effects, forced_move, move_restriction)
@@ -220,8 +220,10 @@ def _event(kind, attacker, target, player, wild, hp_before, **extra):
         'critical': False,
         'messages': [],
         'attacker': attacker.name,
-        'attacker_is_player': attacker is player,   # 1o argumento = lado 1
+        'attacker_is_player': attacker.side == 1 if attacker.side else attacker is player,  # lado 1
+        'attacker_ref': attacker,          # o combatente em si (PvP: acha o participante certo)
         'target': target.name,
+        'target_ref': target,
         'target_hp': target.current_hp,
         'target_fainted': target.is_fainted,
         'attacker_hp': attacker.current_hp,
@@ -258,49 +260,97 @@ START_OF_TURN = {
 def run_turn(player, player_move, wild, wild_move, rng=random, field=None):
     """
     Executa um turno. Quem desmaia antes de agir perde a vez.
-    player_move=None: o jogador gastou o turno com outra coisa (ex.: jogou uma pokébola),
-    então só o selvagem ataca.
+    player_move=None: o jogador gastou o turno com outra coisa (ex.: jogou uma pokébola ou,
+    no PvP, trocou de pokemon), então só o outro lado ataca. No PvP, wild_move=None também vale
+    (o jogador do lado 2 trocou de pokemon).
     field: campo da batalha (clima, terreno, telas...); sem ele, usa um campo vazio.
     Se um golpe encerrar a batalha (Roar, Teleport...), field.outcome fica preenchido.
+    PvP (field.pvp + field.switch_in): Roar/U-turn/Baton Pass... trocam o pokemon no meio do
+    turno; quem entrou não age neste turno. Os que terminaram o turno em campo ficam em
+    field.fighters = {1: combatente, 2: combatente} (o pvp.py usa para salvar).
     Devolve a lista de eventos (um dicionário por ação), útil para a tela.
     """
     field = field if field is not None else Field()
     field.outcome = None
     field.ion_deluge = False
     field.guards = {'1': set(), '2': set()}
+    field.switch_requests = []
     if not player.side:
         player.side = 1
     if not wild.side:
         wild.side = 2
     for combatant in (player, wild):
         _reset_turn(combatant)
+    # Quem está em campo em cada lado agora (no PvP pode mudar no meio do turno)
+    fighters = {1: player, 2: wild}
+    field.fighters = fighters
+
+    def side_of(combatant):
+        return 1 if combatant.side == 1 else 2
+
+    def foe_of(combatant):
+        return fighters[2 if side_of(combatant) == 1 else 1]
 
     # Golpe obrigatório (carregando, recarregando, Outrage...) passa por cima da escolha
     if player_move is not None:
         player_move = forced_move(player) or player_move
-    wild_move = forced_move(wild) or wild_move
+    if wild_move is not None:
+        wild_move = forced_move(wild) or wild_move
     player.chosen_move = player_move
     wild.chosen_move = wild_move
 
-    if player_move is None:
+    if player_move is None and wild_move is None:
+        order = []   # PvP: os dois trocaram de pokemon
+        player.has_moved = wild.has_moved = True
+    elif player_move is None:
         order = [(wild, wild_move, player)]
         player.has_moved = True
+    elif wild_move is None:
+        order = [(player, player_move, wild)]
+        wild.has_moved = True
     else:
         order = turn_order(player, player_move, wild, wild_move, rng, field)
 
     events = []
     state = {'hp': [player.current_hp, wild.current_hp]}
 
+    def hp_now():
+        return [fighters[1].current_hp, fighters[2].current_hp]
+
     def emit(kind, attacker, messages, damage=0, **extra):
-        target = wild if attacker is player else player
-        event = _event(kind, attacker, target, player, wild, state['hp'],
+        target = foe_of(attacker)
+        event = _event(kind, attacker, target, fighters[1], fighters[2], state['hp'],
                        messages=list(messages), damage=damage, hit=bool(damage) or kind == 'move',
                        **extra)
         if kind == 'residual':
             event['target_hp'] = attacker.current_hp
             event['target_fainted'] = attacker.is_fainted
         events.append(event)
-        state['hp'] = [player.current_hp, wild.current_hp]
+        state['hp'] = hp_now()
+
+    def do_switches():
+        """PvP: atende os pedidos de troca do golpe que acabou de sair (Roar, U-turn...)."""
+        requests, field.switch_requests = field.switch_requests, []
+        if field.switch_in is None:
+            return
+        for side, kind in requests:
+            leaving = fighters[side]
+            if leaving.is_fainted and kind != 'drag':
+                continue   # U-turn que desmaiou o usuário (Rocky Helmet não existe aqui): não troca
+            answer = field.switch_in(leaving, kind)
+            if not answer:
+                continue
+            newcomer, notes = answer
+            newcomer.side = side
+            _reset_turn(newcomer)
+            newcomer.has_moved = True   # quem entra no meio do turno não age neste turno
+            fighters[side] = newcomer
+            event = _event('switch', newcomer, foe_of(newcomer), fighters[1], fighters[2],
+                           state['hp'], messages=list(notes), hit=True)
+            event['switch_out'] = leaving
+            event['switch_kind'] = kind
+            events.append(event)
+            state['hp'] = hp_now()
 
     # Começo do turno: Focus Punch, Beak Blast e Shell Trap avisam antes de todo mundo agir
     for attacker, move, _target in order:
@@ -310,7 +360,10 @@ def run_turn(player, player_move, wild, wild_move, rng=random, field=None):
             attacker.turn_flags[flag] = True
             emit('info', attacker, [text.format(name=attacker.name)])
 
-    for attacker, move, target in order:
+    for attacker, move, _chosen_target in order:
+        if fighters[side_of(attacker)] is not attacker:
+            continue   # PvP: foi tirado de campo (Roar, Dragon Tail) antes de agir
+        target = foe_of(attacker)   # se o outro lado trocou no meio do turno, acerta quem entrou
         if attacker.is_fainted or target.is_fainted:
             continue
         attacker.turn_flags['moves_last'] = target.has_moved
@@ -352,18 +405,23 @@ def run_turn(player, player_move, wild, wild_move, rng=random, field=None):
         attacker.has_moved = True
         extra = {k: result[k] for k in ('move', 'hit', 'damage', 'effectiveness', 'critical')}
         before = state['hp']
-        event = _event('move', attacker, target, player, wild, before,
+        event = _event('move', attacker, target, fighters[1], fighters[2], before,
                        messages=result['messages'], **extra)
         event['move_used'] = move   # golpe que de fato foi usado (Encore pode ter trocado)
         events.append(event)
-        state['hp'] = [player.current_hp, wild.current_hp]
+        state['hp'] = hp_now()
+        if field.pvp and move.name in PIVOT_MOVES and result['hit'] and not result.get('failed') \
+                and result['effectiveness'] != 0 and attacker.can_switch:
+            field.switch_requests.append((side_of(attacker), 'pivot'))   # U-turn, Volt Switch...
+        do_switches()
         if field.outcome or target.is_fainted or attacker.is_fainted:
             break
 
     # Fim do turno (clima, Leech Seed, veneno, Wish, Perish Song...). Se o selvagem desmaiou,
-    # a batalha acabou e não tem fim de turno.
-    if not field.outcome and not wild.is_fainted:
-        end_of_turn_effects([player, wild], field, rng, emit)
+    # a batalha acabou e não tem fim de turno. No PvP o fim de turno sempre acontece (para quem
+    # ficou de pé), porque o dono do que desmaiou ainda pode mandar outro.
+    if not field.outcome and (field.pvp or not fighters[2].is_fainted):
+        end_of_turn_effects([fighters[1], fighters[2]], field, rng, emit)
     field.turn += 1
     return events
 

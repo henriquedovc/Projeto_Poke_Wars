@@ -170,6 +170,9 @@ def auto_fight(battle, perfil, settings=None, rng=random):
     Joga uma batalha selvagem já começada até o fim, no automático (com a regra de captura).
     Devolve o resumo do encontro (ver _summary).
     """
+    if battle.mode != 'wild':
+        # ⚠ Segurança: a IA nunca joga no lugar do jogador numa batalha PvP
+        raise BattleError('A auto-batalha só funciona contra pokémon selvagens.')
     settings = settings or get_settings(perfil)
     mine, wild = _active(battle)
     wanted = capture_ball_rarity(settings, *wild_rarities(wild.species, wild.ivs))

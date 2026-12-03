@@ -44,6 +44,16 @@ class Battle(models.Model):
     lure = models.ForeignKey(Item, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     # Campo da batalha: clima, terreno, Trick Room, telas e armadilhas de cada lado (battles/field.py)
     field = models.JSONField(default=dict, blank=True)
+
+    # ---------- PvP (battles/pvp.py) ----------
+    # Moedas que CADA jogador apostou (já descontadas no começo). Vencedor leva 2x; empate devolve.
+    wager = models.PositiveIntegerField(default=0)
+    # Prazo para os dois escolherem a ação do turno. Passou e só um escolheu: ele pode pedir W.O.
+    turn_deadline = models.DateTimeField(null=True, blank=True)
+    # Lados que precisam escolher quem entra (o pokemon deles desmaiou). Ex.: [2]
+    pending_switch = models.JSONField(default=list, blank=True)
+    # Como terminou ('' = normal): 'forfeit' (desistiu), 'timeout' (W.O.) ou 'draw' (empate)
+    end_reason = models.CharField(max_length=10, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -96,6 +106,15 @@ class BattleParticipant(models.Model):
     evolution = models.JSONField(default=list, blank=True)
     chosen_move = models.ForeignKey(Move, on_delete=models.SET_NULL,
                                     null=True, blank=True, related_name='+')
+    # ---------- PvP ----------
+    # entered: já entrou em campo nesta batalha (só quem entrou ganha XP). No PvP a equipe inteira
+    # é criada no começo (fica no banco com active=False até entrar).
+    entered = models.BooleanField(default=True)
+    # has_chosen: o jogador já mandou a ação deste turno (golpe OU troca). Só o PvP usa.
+    has_chosen = models.BooleanField(default=False)
+    # Troca escolhida como ação do turno (outro participante do mesmo lado). Vazio = golpe.
+    chosen_switch = models.ForeignKey('self', on_delete=models.SET_NULL,
+                                      null=True, blank=True, related_name='+')
 
     class Meta:
         unique_together = ('battle', 'side', 'position')
@@ -115,7 +134,8 @@ class BattleAction(models.Model):
     kind: 'move' (usou um golpe), 'cant_move' (dormindo, paralisado...),
     'info' (acordou, descongelou), 'residual' (dano de queimadura/veneno no fim do turno)
     'capture' (jogou pokébola: hit=True quando capturou; move_name = nome da pokébola)
-    ou 'switch' (o pokemon do jogador desmaiou e o próximo da equipe entrou; attacker = quem entrou).
+    ou 'switch' (o pokemon do jogador desmaiou e o próximo da equipe entrou; attacker = quem entrou;
+    no PvP também troca voluntária, Roar, U-turn...).
     """
     KIND_CHOICES = [
         ('move', 'Golpe'),
@@ -142,6 +162,9 @@ class BattleAction(models.Model):
     messages = models.JSONField(default=list, blank=True)   # frases extras: "foi paralisado!", "o ataque diminuiu!"...
     hp_before = models.JSONField(default=list, blank=True)  # [HP lado 1, HP lado 2] antes da ação (para a animação)
     hp_after = models.JSONField(default=list, blank=True)   # [HP lado 1, HP lado 2] depois da ação
+    # 'switch' no PvP: quem saiu de campo (a animação troca o sprite dele pelo de quem entrou)
+    switched_out = models.ForeignKey(BattleParticipant, on_delete=models.CASCADE,
+                                     null=True, blank=True, related_name='+')
 
     class Meta:
         ordering = ['turn', 'order']
@@ -216,3 +239,32 @@ class AutoBattleRun(models.Model):
             totals['xp'] += result.get('xp', 0)
             totals['balls'] += len(result.get('balls', []))
         return totals
+
+
+# ---------- PvP: desafios (regras em battles/pvp.py) ----------
+
+class PvpChallenge(models.Model):
+    """
+    Desafio de um jogador para outro. O desafiado aceita (cria a Battle 'pvp') ou recusa.
+    wager = moedas que cada um aposta (0 = amistoso). Ninguém paga nada até o aceite.
+    Desafio pendente expira sozinho depois de pvp.CHALLENGE_MINUTES.
+    """
+    STATUS_CHOICES = [
+        ('pending', 'Aguardando resposta'),
+        ('accepted', 'Aceito'),
+        ('declined', 'Recusado'),
+        ('cancelled', 'Cancelado'),
+        ('expired', 'Expirado'),
+    ]
+    challenger = models.ForeignKey(PerfilJogador, on_delete=models.CASCADE, related_name='pvp_sent')
+    opponent = models.ForeignKey(PerfilJogador, on_delete=models.CASCADE, related_name='pvp_received')
+    wager = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+    battle = models.ForeignKey(Battle, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.challenger} desafiou {self.opponent} ({self.get_status_display()})'

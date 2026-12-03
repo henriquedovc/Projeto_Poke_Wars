@@ -1,0 +1,102 @@
+/* ⚠ Mudou este arquivo? Troque o valor de asset_v no começo de templates/base.html (senão o navegador usa a versão antiga do cache). */
+/* PvP: lobby (/pvp/), faixa de estado do duelo, reservas para trocar e selo no cabeçalho.
+   Cores só dos tokens de styles.css (o modo escuro troca os tokens em theme-dark.css). */
+
+/* ---------- cabeçalho: selo de desafios recebidos ---------- */
+.nav-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  margin-left: 2px;
+  background: var(--red);
+  color: var(--on-red);
+  border-radius: 9px;
+  font-size: 9px;
+  line-height: 1;
+}
+
+/* ---------- lobby ---------- */
+.pvp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 26px;
+  margin-bottom: 26px;
+}
+.pvp-panel { padding: 22px 24px; margin-bottom: 26px; }
+.pvp-grid .pvp-panel { margin-bottom: 0; }
+.pvp-panel__title { font-family: var(--font-pixel); font-size: 12px; line-height: 1.7; margin: 0 0 14px; }
+.pvp-panel__title:not(:first-child) { margin-top: 24px; }
+.pvp-form { display: grid; gap: 14px; }
+.pvp-form label { display: grid; gap: 6px; font-family: var(--font-pixel); font-size: 9px; line-height: 1.7; }
+.pvp-form input {
+  min-height: 46px;
+  padding: 6px 12px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--line);
+  font-family: var(--font-body);
+  font-size: 22px;
+}
+.pvp-rules { margin: 18px 0 0; padding-left: 22px; font-size: 19px; color: var(--ink-soft); line-height: 1.25; }
+.pvp-rules li + li { margin-top: 6px; }
+.pvp-challenge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 2px dashed var(--line);
+  font-size: 21px;
+}
+.pvp-challenge span { flex: 1 1 200px; }
+.pvp-empty { color: var(--ink-soft); font-size: 20px; margin: 0; }
+.pvp-history { margin: 0; padding-left: 22px; font-size: 21px; line-height: 1.5; }
+.pvp-history a { text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---------- tela do duelo ---------- */
+.pvp-wager { color: var(--gold-text); }
+.pvp-foe-balls { display: flex; gap: 5px; margin-top: 6px; }
+.pvp-foe-balls__ball {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: linear-gradient(var(--red) 0 45%, var(--line) 45% 58%, var(--surface) 58%);
+}
+.pvp-foe-balls__ball.is-out { background: var(--ink-soft); opacity: .45; }
+
+.pvp-status { padding: 14px 20px; margin: 20px 0; display: grid; gap: 8px; }
+.pvp-status__title { font-family: var(--font-pixel); font-size: 11px; line-height: 1.8; margin: 0; }
+.pvp-status__clock { margin: 0; font-size: 20px; color: var(--ink-soft); }
+.pvp-status__clock span { font-family: var(--font-pixel); font-size: 11px; color: var(--ink); }
+.pvp-status__hint { font-size: 19px; color: var(--ink-soft); margin-left: 10px; }
+
+.pvp-reserves {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+.pvp-reserve {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  column-gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 8px 10px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 3px solid var(--line);
+  box-shadow: 4px 4px 0 var(--shadow);
+  font: inherit;
+  transition: transform .15s, box-shadow .15s;
+}
+.pvp-reserve:not(:disabled):hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--shadow); }
+.pvp-reserve:disabled { opacity: .55; cursor: not-allowed; }
+.pvp-reserve--em-campo { border-color: var(--blue); }
+.pvp-reserve__sprite { grid-row: 1 / span 3; width: 48px; height: 48px; }
+.pvp-reserve__sprite img { width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated; }
+.pvp-reserve strong { font-family: var(--font-pixel); font-size: 9px; line-height: 1.7; overflow-wrap: anywhere; }
+.pvp-reserve span { font-size: 18px; color: var(--ink-soft); }
+.pvp-reserve__state { text-transform: uppercase; font-size: 15px !important; }

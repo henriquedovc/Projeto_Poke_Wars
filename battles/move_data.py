@@ -154,9 +154,14 @@ FALSE_SWIPE_MOVES = {'false-swipe', 'hold-back'}
 # Prioridade bloqueada pelo terreno psíquico / Quick Guard: prioridade > 0.
 # Golpes que acertam vários alvos (Wide Guard bloqueia).
 SPREAD_TARGETS = {'all-opponents', 'all-other-pokemon'}
-# Saem de campo / trocam: neste jogo não há troca voluntária (ver services.py), então
-# U-turn, Volt Switch e Flip Turn só causam dano, e estes falham:
+# Saem de campo / trocam. Na batalha selvagem não há troca de pokemon, então U-turn, Volt Switch
+# e Flip Turn só causam dano e estes falham. No PvP (battles/pvp.py) baton-pass e shed-tail
+# funcionam (ally-switch continua falhando: é golpe de dupla).
 SWITCH_ONLY_MOVES = {'baton-pass', 'shed-tail', 'ally-switch'}
+PVP_SWITCH_MOVES = {'baton-pass', 'shed-tail'}
+# No PvP, quem usa estes golpes (e acerta) troca com o próximo pronto da equipe logo depois.
+# ⚠ Teleport, Baton Pass e Shed Tail têm handler próprio em status_moves.py.
+PIVOT_MOVES = {'u-turn', 'volt-switch', 'flip-turn', 'parting-shot', 'chilly-reception'}
 # Só fazem sentido em batalha em dupla: falham na batalha 1x1 (regra oficial).
 DOUBLES_ONLY_MOVES = {'after-you', 'quash', 'follow-me', 'rage-powder', 'spotlight',
                       'helping-hand', 'aromatic-mist', 'ally-switch', 'coaching', 'hold-hands'}
@@ -216,7 +221,8 @@ TYPE_WITHOUT_ITEM = {'judgment': 'normal', 'multi-attack': 'normal', 'techno-bla
 
 # Golpes de clima e terreno (5 turnos, sem itens que estendem).
 WEATHER_MOVES = {'sunny-day': 'sun', 'rain-dance': 'rain', 'sandstorm': 'sand', 'hail': 'hail',
-                 'snowscape': 'snow'}
+                 'snowscape': 'snow',
+                 'chilly-reception': 'snow'}   # Chilly Reception: neve + troca (só no PvP)
 TERRAIN_MOVES = {'electric-terrain': 'electric', 'grassy-terrain': 'grassy',
                  'misty-terrain': 'misty', 'psychic-terrain': 'psychic'}
 # Condições do próprio lado (turnos).

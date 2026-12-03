@@ -918,6 +918,13 @@ def _roar(ctx):
     target = ctx.defender
     if target.volatile.get('ingrain'):
         return False
+    if ctx.field.pvp:
+        # PvP: o alvo volta e entra um aleatório da equipe dele (falha se não houver ninguém)
+        if not target.can_switch:
+            return False
+        ctx.field.switch_requests.append((target.side, 'drag'))
+        ctx.say(f"{target.name} foi soprado para longe!")
+        return True
     # Numa batalha contra selvagem, Roar/Whirlwind encerram a batalha (regra oficial).
     ctx.field.outcome = {'status': 'ended', 'message': f"{target.name} foi soprado para longe!"}
     ctx.say(f"{target.name} foi soprado para longe! A batalha acabou.")
@@ -927,15 +934,49 @@ def _roar(ctx):
 @handler('teleport')
 def _teleport(ctx):
     user = ctx.attacker
+    if ctx.field.pvp:
+        # PvP (regra da geração 8+): Teleport troca com o próximo da equipe
+        if not user.can_switch:
+            return False
+        ctx.field.switch_requests.append((user.side, 'pivot'))
+        ctx.say(f"{user.name} se teletransportou de volta!")
+        return True
     able, _ = can_escape(user, ctx.field)
     if not able:
         return False
-    # Sem troca de pokemon neste jogo, Teleport foge da batalha selvagem (regra até a geração 7).
+    # Sem troca de pokemon na batalha selvagem, Teleport foge da batalha selvagem (regra até a geração 7).
     if user.side == 1:
         ctx.field.outcome = {'status': 'fled', 'message': f"{user.name} se teletransportou para longe!"}
     else:
         ctx.field.outcome = {'status': 'ended', 'message': f"O {user.name} selvagem fugiu!"}
     ctx.say(f"{user.name} se teletransportou para longe!")
+    return True
+
+
+@handler('baton-pass')
+def _baton_pass(ctx):
+    # Só chega aqui no PvP com alguém para entrar (damage._pre_fail barra o resto).
+    # Quem entra herda os estágios e alguns efeitos (pvp.py -> BATON_PASS_KEYS).
+    ctx.field.switch_requests.append((ctx.attacker.side, 'baton'))
+    ctx.say(f"{ctx.attacker.name} passou o bastão!")
+    return True
+
+
+@handler('shed-tail')
+def _shed_tail(ctx):
+    # Geração 9: gasta metade do HP, cria um substituto e troca; quem entra fica com o substituto.
+    user = ctx.attacker
+    cost = (user.max_hp + 1) // 2
+    if user.volatile.get('substitute'):
+        ctx.say(f"{user.name} já tem um substituto!")
+        return False
+    if user.current_hp <= cost:
+        ctx.say("Não tem HP suficiente para criar um substituto!")
+        return False
+    lose_hp(user, cost)
+    user.volatile['substitute'] = user.max_hp // 4   # HP do substituto (1/4, como o Substitute)
+    ctx.field.switch_requests.append((user.side, 'shed_tail'))
+    ctx.say(f"{user.name} soltou a cauda e criou um substituto!")
     return True
 
 

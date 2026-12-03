@@ -858,6 +858,9 @@
     submit();
   });
 
+  // Navegação parcial para outros scripts (o pvp.js recarrega a tela do duelo quando o oponente joga)
+  window.PokeNav = { navigate: (url, push = false) => navigatePage(url, { push }) };
+
   window.addEventListener('popstate', () => navigatePage(window.location.href, { push: false }));
   initializeCapturePage();
 })();

@@ -73,6 +73,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'shop.context_processors.active_lure',
+                'battles.context_processors.pvp_invites',   # selo de desafios PvP no cabeçalho
             ],
         },
     },

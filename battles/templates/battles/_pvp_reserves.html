@@ -1,0 +1,14 @@
+{# Trocar de pokémon como ação do turno (no lugar do golpe). O servidor recusa a troca se o #}
+{# pokémon estiver preso (Mean Look, Wrap...) ou num golpe obrigatório (Outrage, recarga...). #}
+<section class="battle-balls pvp-switch" aria-labelledby="pvp-switch-title">
+  <h2 class="battle-balls__title" id="pvp-switch-title">Trocar de pokémon</h2>
+  <form method="post" action="{% url 'battle_choose_move' battle.pk %}" class="pvp-reserves">
+    {% csrf_token %}
+    {% for reserve in reserves %}
+    <button class="pvp-reserve pvp-reserve--{{ reserve.state|slugify }}" type="submit" name="switch" value="{{ reserve.participant.pk }}"{% if not reserve.can_enter %} disabled{% endif %}>
+      {% include 'battles/_pvp_reserve_card.html' %}
+    </button>
+    {% endfor %}
+  </form>
+  {% if not can_switch %}<p class="battle-balls__hint">{% if forced %}{{ mine.name }} {{ forced.reason }}: não dá para trocar agora.{% elif escape_blocked %}{{ escape_blocked }}{% endif %}</p>{% endif %}
+</section>

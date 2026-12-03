@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block titulo %}PvP • Duelos entre jogadores{% endblock %}
+{% block conteudo %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">JOGADOR X JOGADOR</span>
+    <h1 class="page-title">Duelos PvP</h1>
+  </div>
+  <span class="count-chip">{{ ready_count }} PRONTO{{ ready_count|pluralize:"S" }}</span>
+</section>
+
+{# O pvp.js pergunta ao servidor a cada 3 s: chegou desafio? o desafio foi aceito? #}
+<div data-pvp-poll="{% url 'pvp_lobby_state' %}" data-pvp-version="{{ lobby_version }}" hidden></div>
+
+{% if active_battle %}
+<section class="pixel-panel pvp-panel">
+  <p>Você tem uma batalha em andamento. <a class="pixel-btn" href="{% url 'battle_detail' active_battle.pk %}">CONTINUAR BATALHA</a></p>
+</section>
+{% endif %}
+
+<div class="pvp-grid">
+  <section class="pixel-panel pvp-panel" aria-labelledby="pvp-challenge-title">
+    <h2 id="pvp-challenge-title" class="pvp-panel__title">Desafiar um jogador</h2>
+    <form method="post" action="{% url 'pvp_challenge' %}" class="pvp-form">
+      {% csrf_token %}
+      <label>Nome de usuário <input type="text" name="username" required maxlength="150" autocomplete="off"></label>
+      <label>Aposta (moedas de cada um) <input type="number" name="wager" min="0" max="{{ max_wager }}" value="0"></label>
+      <button class="pixel-btn" type="submit">DESAFIAR</button>
+    </form>
+    <ul class="pvp-rules">
+      <li>Entra a sua equipe, na ordem: só quem não está desmaiado.</li>
+      <li>Desmaiar no duelo não manda ninguém ao Centro Pokémon.</li>
+      <li>Aposta 0 = amistoso. Com aposta, os dois pagam ao começar e o vencedor leva tudo; empate devolve.</li>
+      <li>Cada turno tem {{ turn_seconds }} s. Se o tempo do oponente acabar, você pode pedir vitória por W.O.</li>
+      <li>Desafios sem resposta expiram em {{ challenge_minutes }} minutos.</li>
+    </ul>
+  </section>
+
+  <section class="pixel-panel pvp-panel" aria-labelledby="pvp-received-title">
+    <h2 id="pvp-received-title" class="pvp-panel__title">Desafios recebidos</h2>
+    {% for challenge in received %}
+    <div class="pvp-challenge">
+      <span><strong>{{ challenge.challenger.usuario.username }}</strong> te desafiou{% if challenge.wager %} valendo {{ challenge.wager }} moedas{% else %} (amistoso){% endif %}.</span>
+      <form method="post" action="{% url 'pvp_answer' challenge.pk 'aceitar' %}">{% csrf_token %}<button class="pixel-btn" type="submit">ACEITAR</button></form>
+      <form method="post" action="{% url 'pvp_answer' challenge.pk 'recusar' %}">{% csrf_token %}<button class="pixel-btn pixel-btn--secondary" type="submit">RECUSAR</button></form>
+    </div>
+    {% empty %}
+    <p class="pvp-empty">Nenhum desafio esperando você.</p>
+    {% endfor %}
+
+    <h2 class="pvp-panel__title">Desafios enviados</h2>
+    {% for challenge in sent %}
+    <div class="pvp-challenge">
+      <span>Esperando <strong>{{ challenge.opponent.usuario.username }}</strong>{% if challenge.wager %} ({{ challenge.wager }} moedas){% endif %}...</span>
+      <form method="post" action="{% url 'pvp_answer' challenge.pk 'cancelar' %}">{% csrf_token %}<button class="pixel-btn pixel-btn--secondary" type="submit">CANCELAR</button></form>
+    </div>
+    {% empty %}
+    <p class="pvp-empty">Você não tem desafios enviados.</p>
+    {% endfor %}
+  </section>
+</div>
+
+{% if history %}
+<section class="pixel-panel pvp-panel" aria-labelledby="pvp-history-title">
+  <h2 id="pvp-history-title" class="pvp-panel__title">Últimos duelos</h2>
+  <ul class="pvp-history">
+    {% for item in history %}
+    <li><a href="{% url 'battle_detail' item.battle.pk %}">{{ item.result }} contra {{ item.opponent }}</a>{% if item.battle.wager %} · aposta {{ item.battle.wager }}{% endif %}{% if item.battle.end_reason == 'forfeit' %} · desistência{% elif item.battle.end_reason == 'timeout' %} · W.O.{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

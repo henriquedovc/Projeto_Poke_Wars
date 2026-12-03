@@ -1,6 +1,7 @@
 from django.contrib import admin
 
-from .models import AutoBattleRun, AutoBattleSettings, Battle, BattleAction, BattleParticipant
+from .models import (AutoBattleRun, AutoBattleSettings, Battle, BattleAction, BattleParticipant,
+                     PvpChallenge)
 
 
 class BattleParticipantInline(admin.TabularInline):
@@ -32,3 +33,9 @@ class AutoBattleSettingsAdmin(admin.ModelAdmin):
 class AutoBattleRunAdmin(admin.ModelAdmin):
     list_display = ('id', 'player', 'requested', 'stop_reason', 'created_at')
     list_filter = ('stop_reason',)
+
+
+@admin.register(PvpChallenge)
+class PvpChallengeAdmin(admin.ModelAdmin):
+    list_display = ('challenger', 'opponent', 'wager', 'status', 'battle', 'created_at')
+    list_filter = ('status',)

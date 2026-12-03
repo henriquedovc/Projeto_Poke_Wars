@@ -50,6 +50,17 @@ class Field:
         # O services.py coloca uma que lê o banco; nos testes pode ficar None.
         self.move_lookup = None
         self.random_move = None
+        # ---------- PvP (battles/pvp.py; nada disso é salvo) ----------
+        # pvp=True: batalha entre jogadores. Roar/Whirlwind/Dragon Tail forçam TROCA (em vez de
+        # encerrar a batalha) e U-turn, Volt Switch, Baton Pass... trocam quem usou.
+        self.pvp = False
+        # Pedidos de troca feitos durante o golpe: [(lado, tipo)], tipo = 'drag' (Roar: entra um
+        # aleatório), 'pivot' (U-turn: entra o próximo da equipe), 'baton' (Baton Pass: passa os
+        # estágios) ou 'shed_tail' (passa um substituto). O run_turn atende logo depois do golpe.
+        self.switch_requests = []
+        # Função colocada pelo pvp.py: switch_in(combatente_que_sai, tipo) -> (combatente_que_entra,
+        # [frases]) ou None se não há ninguém para entrar. Sem ela (batalha selvagem), não há troca.
+        self.switch_in = None
 
     def to_dict(self):
         return {

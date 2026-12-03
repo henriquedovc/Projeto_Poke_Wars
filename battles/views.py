@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from pokedex.gacha import calcular_raridade_geral
@@ -9,7 +10,7 @@ from pokedex.team import next_ready, team
 from shop.lures import roll_wild_encounter
 from shop.models import InventoryItem, Item
 
-from . import auto
+from . import auto, pvp
 from .capture import catch_chance, chance_label
 from .damage import SELF_TARGETS
 from .field import ROOM_LABELS, SIDE_LABELS, TERRAIN_LABELS, WEATHER_LABELS
@@ -85,16 +86,23 @@ def _get_my_battle(request, battle_id):
 @login_required
 def battle_detail(request, battle_id):
     battle = _get_my_battle(request, battle_id)
-    all_participants = list(battle.participants.select_related('species', 'captured_pokemon')
+    perfil = request.user.perfiljogador
+    is_pvp = battle.mode == 'pvp'
+    # Lado de quem está vendo: na selvagem é sempre 1; no PvP o desafiado é o lado 2.
+    # ⚠ Tudo na tela é do ponto de vista de quem vê ("mine" = meu lado), inclusive a animação.
+    my_side = pvp.side_of(battle, perfil) or 1
+    foe_side = 2 if my_side == 1 else 1
+    all_participants = list(battle.participants.select_related('species', 'captured_pokemon', 'player')
                             .order_by('side', 'position'))
     participants = {p.side: p for p in all_participants if p.active}
-    mine, opponent = participants[1], participants[2]
-    # Pokémon da equipe que entraram antes e desmaiaram nesta batalha
-    benched = [p for p in all_participants if p.side == 1 and not p.active]
+    mine, opponent = participants[my_side], participants[foe_side]
+    # Pokémon da equipe que entraram antes e desmaiaram nesta batalha (XP no fim)
+    benched = [p for p in all_participants if p.side == my_side and not p.active and p.entered]
 
     my_combatant = to_combatant(mine)
     opponent_combatant = to_combatant(opponent)
     field = battle_field(battle)
+    field.pvp = is_pvp
 
     # Golpe obrigatório (recarga, 2º turno do Fly/Solar Beam, Outrage...): só aparece CONTINUAR
     forced = forced_move(my_combatant) if battle.status == 'active' else None
@@ -121,15 +129,17 @@ def battle_detail(request, battle_id):
     last_turn = battle.turn if battle.status != 'active' else battle.turn - 1
     last_actions = list(battle.actions.filter(turn=last_turn)
                         .select_related('attacker__species', 'attacker__captured_pokemon', 'move',
-                                        'target__species'))
-    turn_animation = [_animation_step(action) for action in last_actions]
+                                        'target__species', 'attacker__player__usuario',
+                                        'switched_out__species', 'switched_out__captured_pokemon'))
+    turn_animation = [_animation_step(action, my_side) for action in last_actions]
     _add_switch_animation(turn_animation, last_actions, all_participants)
+    opponent_user = opponent.player.usuario.username if opponent.player_id else ''
 
     # Pokébolas do inventário, com a chance de captura de cada uma agora
     balls = []
     if battle.status == 'active' and battle.mode == 'wild':
         owned = (InventoryItem.objects
-                 .filter(player=request.user.perfiljogador, item__kind=Item.KIND_POKEBALL, quantity__gt=0)
+                 .filter(player=perfil, item__kind=Item.KIND_POKEBALL, quantity__gt=0)
                  .select_related('item').order_by('item__price'))
         for entry in owned:
             chance = catch_chance(opponent.species.capture_rate, entry.item,
@@ -138,8 +148,9 @@ def battle_detail(request, battle_id):
 
     wild_iv_rarity = calcular_raridade_geral({key: opponent.ivs.get(key, 0) for key in IV_KEYS})
 
-    return render(request, 'battles/battle_detail.html', {
+    context = {
         'battle': battle,
+        'is_pvp': is_pvp,
         'balls': balls,
         'wild_iv_rarity': wild_iv_rarity,
         'wild_iv_rarity_label': dict(EspeciePokemon.RARIDADE_CHOICES)[wild_iv_rarity],
@@ -150,20 +161,77 @@ def battle_detail(request, battle_id):
         'forced': {'name': forced.name.replace('-', ' '), 'reason': forced_reason(my_combatant)}
         if forced else None,
         'escape_blocked': '' if escape_ok else escape_reason,
-        'field_notes': _field_notes(field),
-        'log': [_describe(action) for action in last_actions],
+        'field_notes': _field_notes(field, my_side, is_pvp),
+        'log': [_describe(action, my_side, is_pvp) for action in last_actions],
         'last_turn': last_turn,
         'turn_animation': turn_animation,
         'team_results': [_side_context(p, to_combatant(p)) for p in benched],
-        'bench': _bench(request.user.perfiljogador, all_participants, mine),
+        'bench': [] if is_pvp else _bench(perfil, all_participants, mine),
         # Evolução no fim da batalha (lista de passos; vazia = não evoluiu)
         'evolution': mine.evolution,
         'evolution_key': f'batalha-{battle.pk}',
         'evolution_name': mine.captured_pokemon.apelido if mine.captured_pokemon else '',
-    })
+    }
+    if is_pvp:
+        context.update(_pvp_context(battle, perfil, my_side, all_participants, mine, my_combatant,
+                                    field, opponent_user))
+    return render(request, 'battles/battle_detail.html', context)
 
 
-def _field_notes(field):
+def _pvp_context(battle, perfil, my_side, all_participants, mine, my_combatant, field, opponent_user):
+    """Parte da tela que só existe no PvP: reservas, quem falta jogar, prazo, resultado."""
+    waiting = pvp.waiting_on(battle)
+    must_replace = battle.status == 'active' and my_side in battle.pending_switch
+    escape_ok, _reason = can_escape(my_combatant, field)
+    can_switch = (battle.status == 'active' and not battle.pending_switch and not mine.has_chosen
+                  and forced_move(my_combatant) is None and escape_ok)
+    reserves = []
+    for p in all_participants:
+        if p.side != my_side:
+            continue
+        combatant = to_combatant(p)
+        if p.active:
+            state = 'desmaiado' if p.current_hp <= 0 else 'em campo'
+        elif p.current_hp <= 0:
+            state = 'desmaiado'
+        else:
+            state = 'pronto'
+        reserves.append({'participant': p, 'name': _name(p), 'state': state,
+                         'hp': p.current_hp, 'max_hp': combatant.max_hp,
+                         'status_label': STATUS_LABELS.get(p.status, ''),
+                         'can_enter': state == 'pronto' and (must_replace or can_switch)})
+    foe_count = sum(1 for p in all_participants if p.side != my_side)
+    foe_left = sum(1 for p in all_participants if p.side != my_side and p.current_hp > 0)
+    seconds = 0
+    if battle.turn_deadline and battle.status == 'active':
+        seconds = max(0, int((battle.turn_deadline - timezone.now()).total_seconds()))
+    i_acted = my_side not in waiting
+    return {
+        'opponent_user': opponent_user,
+        'reserves': reserves,
+        'must_replace': must_replace,
+        'can_switch': can_switch,
+        'waiting_opponent': battle.status == 'active' and i_acted and bool(waiting),
+        'i_acted': i_acted,
+        # pode escolher golpe/troca agora (ninguém escolhendo substituto e eu ainda não joguei)
+        'can_act': battle.status == 'active' and not battle.pending_switch and not i_acted,
+        'foe_balls': [i < foe_left for i in range(foe_count)],   # pokébolas do oponente (cheia = de pé)
+        'deadline_seconds': seconds,
+        'can_claim_timeout': battle.status == 'active' and i_acted and bool(waiting) and seconds == 0,
+        'won': battle.winner_side == my_side,
+        'draw': battle.status == 'finished' and battle.winner_side is None,
+        'pvp_version': pvp_version(battle),
+        'my_side': my_side,
+    }
+
+
+def pvp_version(battle):
+    """Muda sempre que algo acontece na batalha: o pvp.js recarrega a tela quando muda."""
+    chosen = battle.participants.filter(active=True, has_chosen=True).count()
+    return f"{battle.status}-{battle.turn}-{''.join(map(str, battle.pending_switch))}-{chosen}"
+
+
+def _field_notes(field, my_side=1, is_pvp=False):
     """Linha curta com clima, terreno, salas e telas/armadilhas de cada lado."""
     notes = []
     if field.weather:
@@ -173,7 +241,8 @@ def _field_notes(field):
     for room, turns in field.rooms.items():
         if turns and room in ROOM_LABELS:
             notes.append(f"{ROOM_LABELS[room]} ({turns})")
-    for key, owner in (('1', 'seu lado'), ('2', 'lado selvagem')):
+    foe_label = 'lado do oponente' if is_pvp else 'lado selvagem'
+    for key, owner in ((str(my_side), 'seu lado'), ('2' if my_side == 1 else '1', foe_label)):
         for name, value in field.sides[key].items():
             if value and name in SIDE_LABELS:
                 notes.append(f"{SIDE_LABELS[name]} no {owner}")
@@ -258,31 +327,42 @@ def _participant_card(participant):
 
 def _add_switch_animation(steps, actions, all_participants):
     """
-    Se o pokemon do jogador desmaiou neste turno e o próximo da equipe entrou, a animação
-    começa mostrando quem desmaiou (from) e troca para quem entrou (to) no passo 'switch'.
+    Se um pokemon saiu e outro entrou neste turno (desmaio, troca, Roar, U-turn...), a animação
+    começa mostrando quem saiu (from) e troca para quem entrou (to) no passo 'switch'.
     """
     for step, action in zip(steps, actions):
         if action.kind != 'switch':
             continue
-        previous = next((p for p in all_participants
-                         if p.side == 1 and p.position == action.attacker.position - 1), None)
+        previous = action.switched_out
+        if previous is None:   # batalha selvagem: quem saiu é o da posição anterior
+            previous = next((p for p in all_participants
+                             if p.side == action.attacker.side
+                             and p.position == action.attacker.position - 1), None)
         if previous is not None:
             step['from'] = _participant_card(previous)
         step['to'] = _participant_card(action.attacker)
 
 
-def _animation_step(action):
+def _perspective(values, my_side):
+    """[HP lado 1, HP lado 2] -> {'mine': ..., 'opponent': ...} do ponto de vista de quem vê."""
+    values = values or [None, None]
+    if my_side == 2:
+        return {'mine': values[1], 'opponent': values[0]}
+    return {'mine': values[0], 'opponent': values[1]}
+
+
+def _animation_step(action, my_side=1):
     """Dados que o battle-fx.js usa para animar a ação e tocar o som do tipo."""
-    side_of_attacker = 'mine' if action.attacker.side == 1 else 'opponent'
+    side_of_attacker = 'mine' if action.attacker.side == my_side else 'opponent'
     move = action.move
-    hp_before = action.hp_before or [None, None]
-    hp_after = action.hp_after or [None, None]
+    hp_before = _perspective(action.hp_before, my_side)
+    hp_after = _perspective(action.hp_after, my_side)
     if action.kind == 'switch':
         return {
             'kind': 'switch',
-            'attacker': 'mine',
-            'hp_before': {'mine': hp_before[0], 'opponent': hp_before[1]},
-            'hp_after': {'mine': hp_after[0], 'opponent': hp_after[1]},
+            'attacker': side_of_attacker,
+            'hp_before': hp_before,
+            'hp_after': hp_after,
         }
     if action.kind == 'capture':
         return {
@@ -290,8 +370,8 @@ def _animation_step(action):
             'attacker': side_of_attacker,
             'caught': action.hit,
             'cry_url': (action.target.species.cry_url or '') if action.hit else '',
-            'hp_before': {'mine': hp_before[0], 'opponent': hp_before[1]},
-            'hp_after': {'mine': hp_after[0], 'opponent': hp_after[1]},
+            'hp_before': hp_before,
+            'hp_after': hp_after,
         }
     return {
         'kind': action.kind,
@@ -303,20 +383,20 @@ def _animation_step(action):
         'damage': action.damage,
         'critical': action.critical,
         'effectiveness': action.effectiveness,
-        # HP dos dois lados antes e depois (lado 1 = meu, lado 2 = oponente)
-        'hp_before': {'mine': hp_before[0], 'opponent': hp_before[1]},
-        'hp_after': {'mine': hp_after[0], 'opponent': hp_after[1]},
+        # HP dos dois lados antes e depois (do ponto de vista de quem vê)
+        'hp_before': hp_before,
+        'hp_after': hp_after,
     }
 
 
-def _describe(action):
+def _describe(action, my_side=1, is_pvp=False):
     """Transforma um BattleAction numa frase para o jogador ler."""
     if action.kind != 'move':
         # 'cant_move', 'info', 'residual', 'capture' e 'switch' já vêm com a frase pronta
-        return ' '.join(_with_prefix(m, action) for m in action.messages)
+        return ' '.join(_with_prefix(m, action, my_side, is_pvp) for m in action.messages)
 
     attacker = action.attacker
-    prefix = '' if attacker.side == 1 else 'O selvagem '
+    prefix = '' if attacker.side == my_side else _foe_prefix(attacker, is_pvp)
     lines = [f"{prefix}{_name(attacker)} usou {action.move_name.replace('-', ' ')}!"]
     if not action.hit and not action.messages:
         lines.append("Mas errou!")   # quando falha por outro motivo (Protect, carregando...) a frase vem nas mensagens
@@ -343,10 +423,17 @@ def _name(participant):
     return captured.apelido if captured and captured.apelido else participant.species.nome
 
 
-def _with_prefix(message, action):
-    """Nas frases prontas, deixa claro quando é o pokemon selvagem."""
-    if action.attacker.side != 1 and message.startswith(_name(action.attacker)):
-        return 'O selvagem ' + message
+def _foe_prefix(participant, is_pvp):
+    """'O selvagem ' na batalha selvagem; no PvP, 'O <pokemon> de <jogador>' vira '<jogador>: '."""
+    if is_pvp and participant.player_id:
+        return f"[{participant.player.usuario.username}] "
+    return 'O selvagem '
+
+
+def _with_prefix(message, action, my_side=1, is_pvp=False):
+    """Nas frases prontas, deixa claro quando é o pokemon do outro lado."""
+    if action.attacker.side != my_side and message.startswith(_name(action.attacker)):
+        return _foe_prefix(action.attacker, is_pvp) + message
     return message
 
 
@@ -357,7 +444,13 @@ def choose_move_view(request, battle_id):
     move_id = request.POST.get('move', '')
     move = Move.objects.filter(pk=move_id).first() if move_id.isdigit() else None
     try:
-        choose_move(battle, request.user.perfiljogador, move)
+        if battle.mode == 'pvp':
+            # PvP: golpe OU troca (switch = id do participante reserva; o pvp.py confere tudo)
+            switch_to = request.POST.get('switch') or None
+            pvp.submit_action(battle, request.user.perfiljogador, None if switch_to else move,
+                              switch_to=switch_to)
+        else:
+            choose_move(battle, request.user.perfiljogador, move)
     except BattleError as error:
         messages.error(request, str(error))
     return redirect('battle_detail', battle_id=battle.pk)

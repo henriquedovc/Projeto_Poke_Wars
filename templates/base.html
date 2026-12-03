@@ -10,7 +10,7 @@
     rodam. Por isso os JS ficam todos aqui no base.html e reagem ao evento 'site:navigated'.
     Não renomeie essas três classes nem os ids dos <audio> (o site.js procura por eles).
 {% endcomment %}
-{% with asset_v="2026-12-02-motor-golpes" %}
+{% with asset_v="2026-12-03-pvp" %}
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
@@ -44,6 +44,7 @@
   <link rel="stylesheet" href="{% static 'css/starter.css' %}?v={{ asset_v }}">
   <link rel="stylesheet" href="{% static 'css/team.css' %}?v={{ asset_v }}">
   <link rel="stylesheet" href="{% static 'css/auto-battle.css' %}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% static 'css/pvp.css' %}?v={{ asset_v }}">
   {# Visual Retrô GBA (padrão) e modo escuro: precisam ser os últimos CSS, porque sobrescrevem os outros #}
   <link rel="stylesheet" href="{% static 'css/theme-retro.css' %}?v={{ asset_v }}">
   <link rel="stylesheet" href="{% static 'css/theme-dark.css' %}?v={{ asset_v }}">
@@ -94,6 +95,8 @@
           <a href="{% url 'my_pokemons' %}">Meus Pokémon</a>
           <a href="{% url 'team' %}">Equipe</a>
           <a href="{% url 'battle_home' %}">Batalha</a>
+          {# pvp_invites vem de battles/context_processors.py (desafios recebidos esperando resposta) #}
+          <a href="{% url 'pvp_lobby' %}">PvP{% if pvp_invites %} <span class="nav-badge" title="Desafios esperando sua resposta">{{ pvp_invites }}</span>{% endif %}</a>
           <a href="{% url 'pokemon_center' %}">Centro</a>
           <a href="{% url 'shop' %}">Loja</a>
         {% endif %}
@@ -129,6 +132,7 @@
   <script defer src="{% static 'js/site.js' %}?v={{ asset_v }}"></script>
   <script defer src="{% static 'js/evolution.js' %}?v={{ asset_v }}"></script>
   <script defer src="{% static 'js/starter.js' %}?v={{ asset_v }}"></script>
+  <script defer src="{% static 'js/pvp.js' %}?v={{ asset_v }}"></script>
   {# ⚠ extra_scripts só roda quando a página é aberta direto (F5/URL), não na navegação parcial do site.js #}
   {% block extra_scripts %}{% endblock %}
 </body>

@@ -3,7 +3,11 @@
 {% block conteudo %}
 <section class="page-heading">
   <div>
+    {% if is_pvp %}
+    <span class="eyebrow">DUELO PVP · CONTRA {{ opponent_user|upper }}{% if battle.wager %} · <span class="pvp-wager" title="Cada um apostou {{ battle.wager }} moedas; o vencedor leva tudo">APOSTA {{ battle.wager }} + {{ battle.wager }}</span>{% endif %}</span>
+    {% else %}
     <span class="eyebrow">BATALHA SELVAGEM{% if battle.lure %} · <span class="lure-tag lure-tag--{{ battle.lure.rarity }}" title="Este selvagem foi atraído pela sua pokelure">ATRAÍDO POR {{ battle.lure.name|upper }}</span>{% endif %}</span>
+    {% endif %}
     <h1 class="page-title">{{ mine.name }} x {{ opponent.name }}</h1>
   </div>
   <span class="count-chip">{% if battle.status == 'active' %}TURNO {{ battle.turn }}{% else %}{{ battle.get_status_display|upper }}{% endif %}</span>
@@ -14,13 +18,16 @@
 <section class="pixel-panel battle-arena" aria-label="Campo de batalha"
   data-battle data-battle-id="{{ battle.pk }}" data-battle-turn="{{ last_turn }}" data-battle-active="{% if battle.status == 'active' %}true{% else %}false{% endif %}"
   data-battle-intro="{% if battle.status == 'active' and battle.turn == 1 and not log %}true{% else %}false{% endif %}"
-  data-cry-url="{{ opponent.species.cry_url|default:'' }}">
+  data-cry-url="{{ opponent.species.cry_url|default:'' }}"
+  {# PvP: o pvp.js pergunta ao servidor se o oponente jogou e recarrega a tela (sem WebSocket) #}
+  {% if is_pvp and battle.status == 'active' %}data-pvp-poll="{% url 'pvp_state' battle.pk %}" data-pvp-version="{{ pvp_version }}" data-pvp-deadline="{{ deadline_seconds }}" data-pvp-reload-on-timeout="{% if i_acted %}true{% else %}false{% endif %}"{% endif %}>
   <div class="battle-side battle-side--opponent{% if opponent.fainted %} is-fainted{% endif %}{% if battle.status == 'captured' %} is-caught{% endif %}" data-side="opponent">
     <div class="battle-card">
       <div class="battle-card__title"><strong>{{ opponent.name }}</strong><span>NV. {{ opponent.level }}</span></div>
-      <div class="battle-card__types">{% for t in opponent.types %}<span class="pokemon-detail__type">{{ t|title }}</span>{% endfor %}<span class="rarity rarity--{{ opponent.species.raridade }}" title="Raridade da espécie">{{ opponent.species.get_raridade_display }}</span><span class="rarity rarity--{{ wild_iv_rarity }}" title="Raridade dos IVs deste selvagem">IV {{ wild_iv_rarity_label }}</span></div>
+      <div class="battle-card__types">{% for t in opponent.types %}<span class="pokemon-detail__type">{{ t|title }}</span>{% endfor %}<span class="rarity rarity--{{ opponent.species.raridade }}" title="Raridade da espécie">{{ opponent.species.get_raridade_display }}</span>{% if not is_pvp %}<span class="rarity rarity--{{ wild_iv_rarity }}" title="Raridade dos IVs deste selvagem">IV {{ wild_iv_rarity_label }}</span>{% endif %}</div>
+      {% if is_pvp %}<div class="pvp-foe-balls" aria-label="Pokémon do oponente">{% for up in foe_balls %}<span class="pvp-foe-balls__ball{% if not up %} is-out{% endif %}" title="{% if up %}De pé{% else %}Desmaiado{% endif %}"></span>{% endfor %}</div>{% endif %}
       <div class="battle-card__effects">{% if opponent.status %}<span class="status-chip status-chip--{{ opponent.status }}">{{ opponent.status_label }}</span>{% endif %}{% for chip in opponent.volatile %}<span class="volatile-chip">{{ chip }}</span>{% endfor %}{% for stage in opponent.stages %}<span class="stage-chip{% if stage.value < 0 %} stage-chip--down{% endif %}">{{ stage.label }} {{ stage.value|stringformat:"+d" }}</span>{% endfor %}</div>
-      <div class="battle-hp" role="img" aria-label="HP do selvagem: {{ opponent.current_hp }} de {{ opponent.max_hp }}">
+      <div class="battle-hp" role="img" aria-label="HP do {% if is_pvp %}oponente{% else %}selvagem{% endif %}: {{ opponent.current_hp }} de {{ opponent.max_hp }}">
         <span class="battle-hp__label">HP</span>
         <span class="battle-hp__bar"><span class="battle-hp__fill battle-hp__fill--{{ opponent.hp_color }}" style="--hp: {{ opponent.hp_percent }}%" data-max-hp="{{ opponent.max_hp }}"></span></span>
       </div>
@@ -50,10 +57,29 @@
 <section class="pixel-panel battle-log" aria-live="polite">
   {% if log %}
     {% for line in log %}<p>{{ line }}</p>{% endfor %}
+  {% elif battle.status == 'active' and is_pvp %}
+    <p>{{ opponent_user }} mandou {{ opponent.name }}! O que {{ mine.name }} vai fazer?</p>
   {% elif battle.status == 'active' %}
     <p>Um {{ opponent.name }} selvagem apareceu! O que {{ mine.name }} vai fazer?</p>
   {% endif %}
-  {% if battle.status == 'finished' %}
+  {% if battle.status == 'finished' and is_pvp %}
+    {# Resultado do duelo: aposta, XP (desmaio no PvP não manda ninguém ao Centro Pokémon) #}
+    <p class="battle-log__result">
+      {% if draw %}Empate! Os dois ficaram sem pokémon.{% if battle.wager %} A aposta foi devolvida.{% endif %}
+      {% elif won %}Você venceu o duelo contra {{ opponent_user }}!{% if battle.end_reason == 'forfeit' %} ({{ opponent_user }} desistiu){% elif battle.end_reason == 'timeout' %} (vitória por W.O.){% endif %}
+      {% else %}Você perdeu o duelo contra {{ opponent_user }}.{% if battle.end_reason == 'forfeit' %} (você desistiu){% elif battle.end_reason == 'timeout' %} (seu tempo acabou){% endif %}{% endif %}
+    </p>
+    {% if battle.wager and won %}<p class="battle-log__coins">Você ganhou {{ battle.wager|add:battle.wager }} moedas da aposta!</p>{% endif %}
+    {% if mine.xp_gained %}
+      <p class="battle-log__xp">{{ mine.name }} ganhou {{ mine.xp_gained }} de XP!{% if mine.level_up %} Subiu para o nível {{ mine.level_after }}!{% endif %}</p>
+    {% endif %}
+    {% for member in team_results %}{% if member.xp_gained %}
+      <p class="battle-log__xp">{{ member.name }} ganhou {{ member.xp_gained }} de XP!{% if member.level_up %} Subiu para o nível {{ member.level_after }}!{% endif %}</p>
+    {% endif %}{% endfor %}
+    {% for step in evolution %}
+      <p class="battle-log__evolution">{{ evolution_name|default:step.de.nome }} evoluiu para {{ step.para.nome }}!{% if step.golpes_novos %} Golpes novos: {{ step.golpes_novos|join:', ' }}.{% endif %}</p>
+    {% endfor %}
+  {% elif battle.status == 'finished' %}
     <p class="battle-log__result">{% if battle.winner_side == 1 %}Você venceu!{% else %}{{ mine.name }} desmaiou. Sua equipe inteira desmaiou: você perdeu... <a href="{% url 'pokemon_center' %}">Ir ao Centro Pokémon</a>{% endif %}</p>
     {% if mine.xp_gained %}
       <p class="battle-log__xp">{{ mine.name }} ganhou {{ mine.xp_gained }} de XP!{% if mine.level_up %} Subiu para o nível {{ mine.level_after }}!{% endif %}</p>
@@ -83,7 +109,12 @@
   {% endif %}
 </section>
 
-{% if battle.status == 'active' %}
+{% if battle.status == 'active' and is_pvp %}
+{% include 'battles/_pvp_status.html' %}
+{% endif %}
+{% if battle.status == 'active' and is_pvp and not can_act %}
+{# PvP esperando alguém: não mostra golpes (o servidor recusaria de qualquer jeito) #}
+{% elif battle.status == 'active' %}
 <form method="post" action="{% url 'battle_choose_move' battle.pk %}" class="battle-moves" aria-label="Escolha um golpe">
   {% csrf_token %}
   {% if forced %}
@@ -112,6 +143,9 @@
     </button>
   {% endif %}
 </form>
+{% if is_pvp %}
+{% include 'battles/_pvp_reserves.html' %}
+{% else %}
 <section class="battle-balls" aria-labelledby="battle-balls-title">
   <h2 class="battle-balls__title" id="battle-balls-title">Pokébolas</h2>
   {% if forced %}
@@ -154,7 +188,22 @@
   </form>
   <a class="auto-link" href="{% url 'auto_battle' %}">Regras da auto-batalha</a>
 </div>
-{% else %}
+{% endif %}
+{% endif %}
+{% if battle.status == 'active' and is_pvp %}
+<div class="battle-actions">
+  <form method="post" action="{% url 'pvp_forfeit' battle.pk %}" data-pvp-forfeit>
+    {% csrf_token %}
+    <button class="pixel-btn pixel-btn--secondary" type="submit">DESISTIR</button>
+  </form>
+  <a class="auto-link" href="{% url 'pvp_lobby' %}">Página do PvP</a>
+</div>
+{% elif battle.status != 'active' and is_pvp %}
+<div class="battle-actions">
+  <a class="pixel-btn" href="{% url 'pvp_lobby' %}">VOLTAR AO PVP</a>
+  <a class="pixel-btn pixel-btn--secondary" href="{% url 'team' %}">EQUIPE</a>
+</div>
+{% elif battle.status != 'active' %}
 <div class="battle-actions">
   {% if battle.caught_pokemon %}<a class="pixel-btn pixel-btn--blue" href="{% url 'pokemon_detail' battle.caught_pokemon.pk %}">VER {{ opponent.name|upper }}</a>{% endif %}
   <a class="pixel-btn" href="{% url 'team' %}">VOLTAR À EQUIPE</a>

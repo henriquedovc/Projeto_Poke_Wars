@@ -288,13 +288,15 @@ def _execute(attacker, defender, move, rng, field, result, continuing):
 def _pre_fail(attacker, defender, move, field, continuing):
     """Motivo para o golpe falhar antes de fazer qualquer coisa ('' = não falha)."""
     from .move_data import (ABILITY_MOVES_FAIL, DOUBLES_ONLY_MOVES, GENDER_MOVES_FAIL,
-                            ITEM_MOVES_FAIL, SWITCH_ONLY_MOVES)
+                            ITEM_MOVES_FAIL, PVP_SWITCH_MOVES, SWITCH_ONLY_MOVES)
     name = move.name
     volatile = attacker.volatile
     if continuing:
         return ''
+    # No PvP, Baton Pass e Shed Tail funcionam se houver alguém da equipe para entrar
+    pvp_switch = name in PVP_SWITCH_MOVES and field.pvp and attacker.can_switch
     if (name in ITEM_MOVES_FAIL or name in ABILITY_MOVES_FAIL or name in GENDER_MOVES_FAIL
-            or name in DOUBLES_ONLY_MOVES or name in SWITCH_ONLY_MOVES):
+            or name in DOUBLES_ONLY_MOVES or (name in SWITCH_ONLY_MOVES and not pvp_switch)):
         return "Mas falhou!"
     if name in FIRST_TURN_MOVES and volatile.get('turns_active', 0) > 0:
         return "Mas falhou!"
@@ -1042,8 +1044,12 @@ def _unique_after_damage(attacker, defender, move, rng, field, result, behind_su
         change_stats(attacker, [{'stat': 'attack', 'change': 3}], messages)
     if name == 'spit-up':
         _reset_stockpile(attacker, messages)
-    if name in ('circle-throw', 'dragon-tail') and attacker.side == 1 and not defender.is_fainted \
-            and not behind_sub and not defender.volatile.get('ingrain'):
+    if name in ('circle-throw', 'dragon-tail') and field.pvp and not defender.is_fainted \
+            and not behind_sub and not defender.volatile.get('ingrain') and defender.can_switch:
+        # PvP: o alvo é trocado por um pokemon aleatório da equipe dele (pvp.py faz a troca).
+        field.switch_requests.append((defender.side, 'drag'))
+    elif name in ('circle-throw', 'dragon-tail') and attacker.side == 1 and not field.pvp \
+            and not defender.is_fainted and not behind_sub and not defender.volatile.get('ingrain'):
         # Numa batalha contra selvagem, arremessar o selvagem para longe acaba a batalha.
         field.outcome = {'status': 'ended', 'message': f"{defender.name} foi arremessado para longe!"}
         messages.append(f"{defender.name} foi arremessado para longe! A batalha acabou.")

@@ -1,0 +1,6 @@
+{# Um pokémon da sua equipe no duelo PvP. Usado por _pvp_status.html e _pvp_reserves.html. #}
+{# ⚠ O servidor (battles/pvp.py) confere de novo se esse pokémon pode entrar: o botão é só atalho. #}
+<span class="pvp-reserve__sprite">{% if reserve.participant.species.sprite_url %}<img src="{{ reserve.participant.species.sprite_url }}" alt="">{% endif %}</span>
+<strong>{{ reserve.name }}</strong>
+<span>NV. {{ reserve.participant.level }} · HP {{ reserve.hp }}/{{ reserve.max_hp }}{% if reserve.status_label %} · {{ reserve.status_label }}{% endif %}</span>
+<span class="pvp-reserve__state">{{ reserve.state }}</span>

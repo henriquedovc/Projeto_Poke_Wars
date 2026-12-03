@@ -1,0 +1,28 @@
+{# Faixa de estado do duelo PvP (de quem é a vez, prazo, W.O. e escolha de quem entra). #}
+<section class="pixel-panel pvp-status" aria-live="polite">
+  {% if must_replace %}
+    <p class="pvp-status__title">{{ mine.name }} desmaiou! Escolha quem entra.</p>
+    <form method="post" action="{% url 'pvp_replace' battle.pk %}" class="pvp-reserves">
+      {% csrf_token %}
+      {% for reserve in reserves %}{% if reserve.state != 'em campo' %}
+      <button class="pvp-reserve pvp-reserve--{{ reserve.state|slugify }}" type="submit" name="switch" value="{{ reserve.participant.pk }}"{% if not reserve.can_enter %} disabled{% endif %}>
+        {% include 'battles/_pvp_reserve_card.html' %}
+      </button>
+      {% endif %}{% endfor %}
+    </form>
+  {% elif battle.pending_switch %}
+    <p class="pvp-status__title">Esperando {{ opponent_user }} escolher quem entra...</p>
+  {% elif waiting_opponent %}
+    <p class="pvp-status__title">Você já escolheu. Esperando {{ opponent_user }} jogar...</p>
+  {% else %}
+    <p class="pvp-status__title">Sua vez! Escolha um golpe ou troque de pokémon.</p>
+  {% endif %}
+  <p class="pvp-status__clock">Tempo do turno: <span data-pvp-clock>{% if deadline_seconds %}{{ deadline_seconds }}s{% else %}acabou{% endif %}</span></p>
+  {% if can_claim_timeout %}
+  <form method="post" action="{% url 'pvp_timeout' battle.pk %}">
+    {% csrf_token %}
+    <button class="pixel-btn" type="submit">PEDIR VITÓRIA (W.O.)</button>
+    <span class="pvp-status__hint">O tempo de {{ opponent_user }} acabou.</span>
+  </form>
+  {% endif %}
+</section>

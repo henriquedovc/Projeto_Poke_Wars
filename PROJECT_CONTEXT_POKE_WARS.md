@@ -81,6 +81,7 @@ The zip also has a leftover `db.sqlite3` (unused, git-ignored) and `venv/` (must
 | `/inicial/` | `choose_starter_view` | `choose_starter` | yes |
 | `/loja/` · `/loja/comprar/<id>/` (POST) | `shop_view` · `buy_item_view` | `shop` · `shop_buy` | yes |
 | `/loja/pokelure/<id>/ativar/` (POST) | `activate_lure_view` | `activate_lure` | yes |
+| `/pvp/` · `/pvp/desafiar/` · `/pvp/desafio/<id>/<aceitar\|recusar\|cancelar>/` | PvP lobby / challenge (`battles/pvp_views.py`) | `pvp_lobby` … | yes |
 | `/admin/` | Django admin | — | superuser |
 
 ### 3.2 Layers
@@ -260,3 +261,9 @@ Django docs (tutorial, Models/QuerySet, Authentication, management commands, tes
 - Confusão, Protect (1/3ⁿ seguido, falha se agir por último), Leech Seed, 2 turnos (Solar Beam, Fly/Dig/Dive...), recarga (Hyper Beam), Outrage/Rollout/Uproar/Bide, Toxic n/16, peso (Low Kick, Heavy Slam...), OHKO, Hidden Power, Metronome/Copycat/Sleep Talk, crítico por estágio, etc. Golpe obrigatório: tela mostra CONTINUAR e bloqueia pokébola; Mean Look/Wrap bloqueiam FUGIR; golpes bloqueados ficam desativados com o motivo. Roar/Whirlwind/Dragon Tail/Teleport encerram a batalha (status `ended`, sem XP).
 - Sem sistema de habilidade, item segurado, gênero ou troca voluntária: golpes que dependem disso falham (listas em `move_data.py`); U-turn e cia. só dão dano; Return/Frustration = 70.
 - `EspeciePokemon.peso` (hectogramas) + comando `popular_peso` (o usuário roda; sem peso, golpes de peso usam poder 60). Migrações `pokedex/0011`, `battles/0011`. CSS: chips novos em `battle.css`/`theme-retro.css`, `asset_v` = `2026-12-02-motor-golpes`. Testes `battles/test_moves.py` (282 no total).
+
+**2026-12-03 · PvP 1v1**
+- Decisões do usuário: desafio pelo nome de usuário (aceitar/recusar, expira em 10 min); desmaio no PvP não conta (ninguém vai ao Centro, mas só entra quem não está desmaiado); aposta opcional (os dois pagam no aceite, vencedor leva 2x, empate devolve); troca voluntária; nível real. Turno de 90 s com W.O. para quem já jogou; DESISTIR; uma batalha ativa por jogador.
+- `battles/pvp.py` (regras, tudo validado no servidor com `select_for_update`), `pvp_views.py`, `PvpChallenge`, campos novos em `Battle` (wager, turn_deadline, pending_switch, end_reason), `BattleParticipant` (entered, has_chosen, chosen_switch) e `BattleAction.switched_out`. Migração `battles/0012`. A equipe pronta entra inteira no começo (congelada).
+- Motor: `run_turn` aceita troca no meio do turno (`field.pvp` + `field.switch_in`): Roar/Whirlwind/Dragon Tail/Circle Throw arrastam um reserva aleatório; U-turn/Volt Switch/Flip Turn/Parting Shot/Teleport/Chilly Reception trocam pelo próximo pronto; Baton Pass (estágios + efeitos) e Shed Tail (substituto) funcionam no PvP. Selvagem sem mudança.
+- Tela: a mesma `battle_detail` vista do lado de quem joga; faixa de vez/prazo, reservas para TROCAR/escolher quem entra, pokébolas do oponente. `/pvp/` (lobby) e link PvP com selo de desafios (`battles/context_processors.py`). Sem WebSocket: `static/js/pvp.js` consulta `/batalha/<id>/estado/` e `/pvp/estado/` a cada 3 s. `static/css/pvp.css`, `asset_v` = `2026-12-03-pvp`. AUTO/FUGIR/pokébola recusados no PvP. Testes `battles/test_pvp.py` (295 no total).
