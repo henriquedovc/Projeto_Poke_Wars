@@ -32,6 +32,7 @@ import random
 from django.db import transaction
 from django.db.models import F
 
+from jogadores.models import PerfilJogador
 from pokedex.evolution import evoluir
 from pokedex.gacha import sortear_ivs
 from pokedex.models import PokemonCapturado
@@ -82,14 +83,17 @@ def start_wild_battle(perfil, captured_pokemon, wild_species, wild_level, wild_i
         raise BattleError("Esse pokemon não é seu.")
     if captured_pokemon.desmaiado:
         raise BattleError("Esse pokemon está desmaiado. Cure-o no Centro Pokémon.")
-    if Battle.objects.filter(status='active', participants__player=perfil).exists():
-        raise BattleError("Você já tem uma batalha em andamento.")
 
     if wild_ivs is None:
         wild_ivs = sortear_ivs()
     player_ivs = {key: getattr(captured_pokemon, key) for key in IV_KEYS}
 
     with transaction.atomic():
+        # ⚠ Trava a linha do jogador antes de conferir: dois cliques (ou duas abas) ao mesmo tempo
+        #   não conseguem abrir duas batalhas. O PvP (pvp.accept_challenge) trava a mesma linha.
+        PerfilJogador.objects.select_for_update().filter(pk=perfil.pk).first()
+        if Battle.objects.filter(status='active', participants__player=perfil).exists():
+            raise BattleError("Você já tem uma batalha em andamento.")
         battle = Battle.objects.create(mode='wild', lure=lure)
         _create_participant(battle, side=1, species=captured_pokemon.especie,
                             level=captured_pokemon.nivel, ivs=player_ivs,
@@ -468,17 +472,22 @@ def flee(battle, perfil, force=False):
     (Mean Look, Wrap, Ingrain...: ver volatile.can_escape). force=True ignora isso
     (só a trava de segurança da auto-batalha usa).
     """
-    if battle.mode != 'wild' or battle.status != 'active':
-        raise BattleError("Não dá para fugir dessa batalha.")
-    mine = battle.participants.filter(player=perfil, active=True).select_related(
-        'species', 'captured_pokemon').first()
-    if mine is None:
-        raise BattleError("Você não está nessa batalha.")
-    able, reason = can_escape(to_combatant(mine), battle_field(battle))
-    if not able and not force:
-        raise BattleError(reason)
-    battle.status = 'fled'
-    battle.save(update_fields=['status', 'updated_at'])
+    original = battle
+    with transaction.atomic():
+        # relê travando: um golpe resolvido ao mesmo tempo não é "desfeito" pela fuga
+        battle = Battle.objects.select_for_update().get(pk=battle.pk)
+        if battle.mode != 'wild' or battle.status != 'active':
+            raise BattleError("Não dá para fugir dessa batalha.")
+        mine = battle.participants.filter(player=perfil, active=True).select_related(
+            'species', 'captured_pokemon').first()
+        if mine is None:
+            raise BattleError("Você não está nessa batalha.")
+        able, reason = can_escape(to_combatant(mine), battle_field(battle))
+        if not able and not force:
+            raise BattleError(reason)
+        battle.status = 'fled'
+        battle.save(update_fields=['status', 'updated_at'])
+    original.status = 'fled'   # quem chamou continua com o objeto antigo: deixa ele em dia também
 
 
 # ---------- pokébola ----------

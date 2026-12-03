@@ -16,3 +16,5 @@ db.sqlite3
 
 # Cache de dados da API, se você recriar esse cache no Django
 data/
+# Arquivos gerados pelo collectstatic no deploy
+staticfiles/

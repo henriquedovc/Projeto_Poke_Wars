@@ -73,7 +73,7 @@ def remove_from_team(pokemon):
     with transaction.atomic():
         pokemon.posicao_equipe = None
         pokemon.save(update_fields=['posicao_equipe'])
-        _renumber(pokemon.jogador_id)
+        renumber_team(pokemon.jogador_id)
 
 
 def move_in_team(pokemon, direction):
@@ -92,7 +92,8 @@ def move_in_team(pokemon, direction):
     pokemon.refresh_from_db(fields=['posicao_equipe'])
 
 
-def _renumber(player_id):
+def renumber_team(player_id):
+    """Refaz a ordem da equipe (1, 2, 3...) sem buracos, mantendo quem entra antes."""
     members = (PokemonCapturado.objects
                .filter(jogador_id=player_id, posicao_equipe__isnull=False)
                .order_by('posicao_equipe'))
@@ -135,20 +136,27 @@ def heal_now(perfil, pokemons):
     Cura na hora, pagando 20 + 1 moeda por nível de cada pokémon.
     Tudo ou nada: se faltar moeda, ninguém é curado. Devolve quanto custou.
     """
-    pokemons = [p for p in pokemons if p.desmaiado]
-    if not pokemons:
-        raise TeamError('Nenhum pokémon para curar.')
     if any(p.jogador_id != perfil.pk for p in pokemons):
         raise TeamError('Esse pokémon não é seu.')
-    total = sum(heal_cost(p) for p in pokemons)
+    asked = pokemons
     with transaction.atomic():
+        # ⚠ Relê travando e só fica com quem AINDA está desmaiado: dois cliques ao mesmo tempo
+        #   (ou a cura grátis chegando) não cobram duas vezes pela mesma cura.
+        pokemons = list(PokemonCapturado.objects.select_for_update()
+                        .filter(pk__in=[p.pk for p in pokemons], jogador=perfil,
+                                desmaiado_ate__gt=timezone.now()))
+        if not pokemons:
+            raise TeamError('Nenhum pokémon para curar.')
+        total = sum(heal_cost(p) for p in pokemons)
         try:
             spend_coins(perfil, total)
         except ShopError as error:
             raise TeamError(str(error)) from error
         PokemonCapturado.objects.filter(pk__in=[p.pk for p in pokemons]).update(desmaiado_ate=None)
-    for pokemon in pokemons:
-        pokemon.desmaiado_ate = None
+    healed = {p.pk for p in pokemons}
+    for pokemon in asked:   # deixa em dia os objetos de quem chamou
+        if pokemon.pk in healed:
+            pokemon.desmaiado_ate = None
     return total
 
 

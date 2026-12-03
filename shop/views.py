@@ -4,6 +4,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from core.security import parse_int
+
 from .economy import MAX_BUY_QUANTITY, ShopError, buy_item
 from .lures import LURE_COOLDOWN_MINUTES, activate_lure, cooldown_left, format_wait, lure_state
 from .models import InventoryItem, Item
@@ -37,8 +39,8 @@ def shop_view(request):
 def buy_item_view(request, item_id):
     perfil = request.user.perfiljogador
     item = get_object_or_404(Item, pk=item_id)
-    quantity = request.POST.get('quantidade', '1').strip()
-    quantity = int(quantity) if quantity.isdigit() else 0
+    # ⚠ Número inválido vira 0 e o buy_item recusa (a regra de 1 a MAX_BUY_QUANTITY fica lá)
+    quantity = parse_int(request.POST.get('quantidade', '1'), default=0)
     try:
         buy_item(perfil, item, quantity)
     except ShopError as error:

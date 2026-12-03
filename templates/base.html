@@ -9,6 +9,8 @@
     são trocados. <head> e os blocos extra_head / extra_scripts da página nova NÃO
     rodam. Por isso os JS ficam todos aqui no base.html e reagem ao evento 'site:navigated'.
     Não renomeie essas três classes nem os ids dos <audio> (o site.js procura por eles).
+  ⚠ Segurança (CSP em core/settings.py -> SECURE_CSP): <script> escrito direto no HTML só roda
+    com nonce="{{ csp_nonce }}", e onclick="..." nos elementos é bloqueado. JS novo vai num .js.
 {% endcomment %}
 {% with asset_v="2026-12-03-pvp" %}
 <!DOCTYPE html>
@@ -23,7 +25,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   {# Press Start 2P só no logo; Pixelify Sans e Atkinson Hyperlegible vêm do theme-retro.css #}
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-  <script>
+  <script nonce="{{ csp_nonce }}">
     // Modo escuro salvo pelo botão do cabeçalho (static/js/theme.js). Roda antes do CSS para não piscar.
     // ⚠ A chave 'pokemon-battle-theme' e as cores #10151d / #1f5f6e se repetem no theme.js: mude nos dois.
     try {
@@ -48,7 +50,7 @@
   {# Visual Retrô GBA (padrão) e modo escuro: precisam ser os últimos CSS, porque sobrescrevem os outros #}
   <link rel="stylesheet" href="{% static 'css/theme-retro.css' %}?v={{ asset_v }}">
   <link rel="stylesheet" href="{% static 'css/theme-dark.css' %}?v={{ asset_v }}">
-  <script>
+  <script nonce="{{ csp_nonce }}">
     try {
       const introKey = 'pokemon-battle-intro-seen';
       if (sessionStorage.getItem(introKey)) {

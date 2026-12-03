@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{# Resposta do limite de pedidos (core/security.py -> rate_limit), status 429. #}
+{% block titulo %}Calma aí • Pokemon Battle{% endblock %}
+{% block conteudo %}
+<section class="auth-wrap"><div class="pixel-panel auth-panel">
+  <div class="auth-icon" aria-hidden="true">⏳</div>
+  <span class="eyebrow">MUITOS PEDIDOS</span>
+  <h1 class="page-title">Calma aí, treinador!</h1>
+  <p class="page-subtitle">Você fez isso vezes demais em pouco tempo. Espere um pouco e tente de novo.</p>
+  <p class="auth-switch"><a href="{% url 'home' %}">Voltar ao início</a></p>
+</div></section>
+{% endblock %}

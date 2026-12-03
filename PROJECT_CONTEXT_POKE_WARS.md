@@ -134,8 +134,8 @@ Official base-damage formula × modifier (STAB × type effectiveness × random 0
 1. ~~`battles/combatant,py` wrong name~~ ✅ renamed to `combatant.py` (2026-12-01).
 2. **Local DB out of sync with code:** `createsuperuser` on the user's PC (local Postgres) failed with NOT NULL column **`boosts_captura`** in `jogadores_perfiljogador`. That column **does not exist** in the zip (`PerfilJogador` has only `usuario`, `data_criacao`). The local DB likely came from another version (probably a reverted "boosts" attempt via VSCode chat, same pattern as `evolucoes`). ✅ Resolved 2026-12-01: the user's PC now has a fresh `pokemon_war` DB (migrate + populate commands run by the user).
 3. ~~No `requirements.txt` / `.env.example`~~ ✅ added. Still no `README.md`.
-4. `ALLOWED_HOSTS = []`; no `STATIC_ROOT` (needed for `collectstatic`; consider WhiteNoise).
-5. Cooldown uses Django's cache — default local-memory cache isn't shared across processes in production; consider DB cache/Redis.
+4. ~~`ALLOWED_HOSTS = []`; no `STATIC_ROOT`~~ ✅ 2026-12-03: settings vêm do `.env` (modelo em `.env.example`). Falta só servir os estáticos no deploy (WhiteNoise ou o serviço).
+5. Cooldown do gacha e limites de pedidos usam o cache: em produção com vários workers use `CACHE_BACKEND=db` + `manage.py createcachetable`.
 6. ~~No automated tests~~ ✅ `battles/tests.py` + `pokedex/tests.py` (93 tests, `python manage.py test battles pokedex jogadores`).
 7. Names mix Portuguese (`jogadores`, `pokedex`, `EspeciePokemon`, `movimentos_atuais`) and English (`battles`, `services.py`, `Combatant`). Ask whether to standardize.
 8. VSCode-chat edits caused two migration/column desyncs (`evolucoes`, `boosts_captura`). Recommend frequent Git commits before big changes and checking `makemigrations`/`migrate` at each step.
@@ -267,3 +267,9 @@ Django docs (tutorial, Models/QuerySet, Authentication, management commands, tes
 - `battles/pvp.py` (regras, tudo validado no servidor com `select_for_update`), `pvp_views.py`, `PvpChallenge`, campos novos em `Battle` (wager, turn_deadline, pending_switch, end_reason), `BattleParticipant` (entered, has_chosen, chosen_switch) e `BattleAction.switched_out`. Migração `battles/0012`. A equipe pronta entra inteira no começo (congelada).
 - Motor: `run_turn` aceita troca no meio do turno (`field.pvp` + `field.switch_in`): Roar/Whirlwind/Dragon Tail/Circle Throw arrastam um reserva aleatório; U-turn/Volt Switch/Flip Turn/Parting Shot/Teleport/Chilly Reception trocam pelo próximo pronto; Baton Pass (estágios + efeitos) e Shed Tail (substituto) funcionam no PvP. Selvagem sem mudança.
 - Tela: a mesma `battle_detail` vista do lado de quem joga; faixa de vez/prazo, reservas para TROCAR/escolher quem entra, pokébolas do oponente. `/pvp/` (lobby) e link PvP com selo de desafios (`battles/context_processors.py`). Sem WebSocket: `static/js/pvp.js` consulta `/batalha/<id>/estado/` e `/pvp/estado/` a cada 3 s. `static/css/pvp.css`, `asset_v` = `2026-12-03-pvp`. AUTO/FUGIR/pokébola recusados no PvP. Testes `battles/test_pvp.py` (295 no total).
+
+**2026-12-03 · Segurança (auditoria anti-trapaça)**
+- `core/settings.py` reescrito: tudo pelo `.env` (`.env.example` novo): `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, HTTPS/HSTS/cookies seguros quando `DEBUG=False`, `BEHIND_PROXY`, `ADMIN_URL`, `DB_SSLMODE`, `CACHE_BACKEND=db`, `STATIC_ROOT=staticfiles/`, logs no console, CSP com nonce (`<script>` inline precisa de `nonce="{{ csp_nonce }}"`). `check --deploy` sem erros (só os avisos opcionais de HSTS subdomínio/preload).
+- `core/security.py`: `parse_int` (formulário adulterado não dá 500), `rate_limit` (429 em `templates/429.html`): login 10/5 min por IP, cadastro 5 contas/dia por IP (anti-farm de kit inicial), desafio PvP 10/min, auto-batalha 6/min.
+- Corridas de clique duplo: batalha selvagem trava o perfil (não abre duas), fuga trava a batalha, gacha paga+captura em transação, cura no Centro não cobra duas vezes, evoluir trava o pokémon. Limpeza de capturas não apaga quem está numa batalha ativa e reorganiza a equipe.
+- Testes `jogadores/test_security.py` (308 no total).

@@ -14,6 +14,8 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from core.security import rate_limit
+
 from . import pvp
 from .models import Battle, PvpChallenge
 from .views import _get_my_battle, pvp_version
@@ -74,6 +76,7 @@ def pvp_lobby_state(request):
 
 @login_required
 @require_POST
+@rate_limit('pvp-challenge', 10, 60)   # evita encher a caixa de desafios de alguém (spam)
 def pvp_challenge(request):
     try:
         challenge = pvp.create_challenge(request.user.perfiljogador, request.POST.get('username'),

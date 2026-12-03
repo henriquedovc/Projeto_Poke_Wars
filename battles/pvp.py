@@ -34,6 +34,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from core.security import parse_int
 from jogadores.models import PerfilJogador
 from shop.economy import ShopError, add_coins, spend_coins
 
@@ -298,10 +299,9 @@ def submit_action(battle, perfil, move=None, switch_to=None, rng=random):
 
 def _valid_reserve(battle, mine, participant_id):
     """Confere que o pokemon escolhido para entrar é reserva DESTE jogador NESTA batalha."""
-    try:
-        participant_id = int(participant_id)
-    except (TypeError, ValueError) as error:
-        raise PvpError('Escolha um pokemon da sua equipe.') from error
+    participant_id = parse_int(participant_id)   # número gigante/inválido -> None (sem erro 500)
+    if participant_id is None:
+        raise PvpError('Escolha um pokemon da sua equipe.')
     target = (battle.participants.select_related('species', 'captured_pokemon')
               .filter(pk=participant_id, side=mine.side, player_id=mine.player_id).first())
     if target is None:

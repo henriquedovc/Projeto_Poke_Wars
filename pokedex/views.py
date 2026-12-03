@@ -4,6 +4,7 @@ import time
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
+from django.db import transaction
 from django.db.models import ExpressionWrapper, F, IntegerField, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -12,6 +13,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from battles.experience import progress as xp_progress
+from core.security import parse_int
 from battles.stats import calculate_hp, calculate_stat
 from jogadores.models import PerfilJogador
 from shop.economy import GACHA_COST, ShopError, spend_coins
@@ -23,7 +25,7 @@ from .starter import (STARTER_IV_RANGE, STARTER_LEVEL, StarterError, choose_star
                       starter_regions)
 from .team import (FREE_HEAL_MINUTES, HEAL_BASE_COST, HEAL_COST_PER_LEVEL, TEAM_SIZE, TeamError,
                    add_to_team, auto_select_team, fainted, heal_cost, heal_now, move_in_team,
-                   remove_from_team, team)
+                   remove_from_team, renumber_team, team)
 
 
 # ⚠ O cooldown fica no cache do Django. O cache padrão (memória local) não é compartilhado entre
@@ -52,7 +54,11 @@ def _capture_cleanup_preview(user, params):
 	if mode not in ('qualquer', 'todos'):
 		mode = 'qualquer'
 
-	base = PokemonCapturado.objects.filter(jogador__usuario=user).select_related('especie')
+	# ⚠ Pokémon numa batalha em andamento (selvagem ou PvP) nunca entra na limpeza: apagar o
+	#   pokémon no meio da luta quebraria a batalha (e no PvP mudaria a equipe congelada).
+	base = (PokemonCapturado.objects.filter(jogador__usuario=user)
+	        .exclude(pk__in=pokemon_in_active_battles())
+	        .select_related('especie'))
 	conditions = []
 	if selected_rarities:
 		conditions.append(Q(especie__raridade__in=selected_rarities))
@@ -79,6 +85,16 @@ def _capture_cleanup_preview(user, params):
 	}
 
 
+def pokemon_in_active_battles():
+	"""Subconsulta com os ids de PokemonCapturado que estão numa batalha em andamento."""
+	from battles.models import BattleParticipant
+	# ⚠ O isnull=False é obrigatório: um NULL dentro de "NOT IN (...)" faz o SQL não devolver
+	#   nada (selvagens não têm captured_pokemon), e aí a limpeza nunca acharia nenhum pokémon.
+	return (BattleParticipant.objects
+	        .filter(battle__status='active', captured_pokemon__isnull=False)
+	        .values('captured_pokemon_id'))
+
+
 def pokedex_list(request):
 	base_pokemons = EspeciePokemon.objects.all()
 	busca = request.GET.get('q', '').strip()
@@ -87,10 +103,10 @@ def pokedex_list(request):
 	pokemons = base_pokemons
 
 	if busca:
-		numero = busca[1:] if busca.startswith('#') else busca
+		numero = parse_int(busca[1:] if busca.startswith('#') else busca)
 		filtro_busca = Q(nome__icontains=busca)
-		if numero.isdigit():
-			filtro_busca |= Q(pokeapi_id=int(numero))
+		if numero is not None:
+			filtro_busca |= Q(pokeapi_id=numero)
 		pokemons = pokemons.filter(filtro_busca)
 	if tipo:
 		pokemons = pokemons.filter(Q(tipo_primario=tipo) | Q(tipo_secundario=tipo))
@@ -138,12 +154,14 @@ def gacha_view(request):
 					context['capture_cooldown_seconds'] = remaining
 			if 'erro_captura' not in context:
 				try:
-					spend_coins(perfil, GACHA_COST)   # confere de novo no banco (dois cliques ao mesmo tempo)
+					# ⚠ Pagar e receber o pokémon juntos (atomic): se a criação falhar, as moedas voltam.
+					with transaction.atomic():
+						spend_coins(perfil, GACHA_COST)   # confere de novo no banco (dois cliques ao mesmo tempo)
+						pokemon_capturado = capturar_pokemon(perfil, especie.id)
 				except ShopError as error:
 					cache.delete(cooldown_key)
 					context['erro_captura'] = str(error)
 			if 'erro_captura' not in context:
-				pokemon_capturado = capturar_pokemon(perfil, especie.id)
 				context['pokemon_capturado'] = pokemon_capturado
 				context['capture_cooldown_seconds'] = max(
 					0,
@@ -183,12 +201,12 @@ def my_pokemons(request):
 		capturas = capturas.filter(Q(especie__tipo_primario=tipo) | Q(especie__tipo_secundario=tipo))
 	if raridade in dict(EspeciePokemon.RARIDADE_CHOICES):
 		capturas = capturas.filter(especie__raridade=raridade)
-	if nivel_min.isdigit():
-		capturas = capturas.filter(nivel__gte=int(nivel_min))
+	if parse_int(nivel_min) is not None:
+		capturas = capturas.filter(nivel__gte=parse_int(nivel_min))
 	else:
 		nivel_min = ''
-	if nivel_max.isdigit():
-		capturas = capturas.filter(nivel__lte=int(nivel_max))
+	if parse_int(nivel_max) is not None:
+		capturas = capturas.filter(nivel__lte=parse_int(nivel_max))
 	else:
 		nivel_max = ''
 
@@ -242,7 +260,11 @@ def delete_filtered_captures(request):
 	if not filtros['filtro_configurado']:
 		messages.error(request, 'Selecione ao menos um critério antes de deletar.')
 	else:
-		quantidade, _ = capturas.delete()
+		with transaction.atomic():
+			# conta só os pokémon (o delete() também soma as linhas de golpes equipados)
+			quantidade = capturas.count()
+			capturas.delete()
+			renumber_team(request.user.perfiljogador.pk)   # fecha os buracos na ordem da equipe
 		messages.success(request, f'{quantidade} Pokémon(ns) deletado(s).')
 	return redirect(return_to)
 
@@ -318,15 +340,19 @@ def evolve_pokemon(request, captura_id):
 	"""
 	from battles.models import Battle
 
-	captura = get_object_or_404(PokemonCapturado, pk=captura_id, jogador__usuario=request.user)
-	if Battle.objects.filter(status='active', participants__captured_pokemon=captura).exists():
-		messages.error(request, 'Termine a batalha em andamento antes de evoluir.')
-	else:
-		passos = evoluir(captura)
-		if passos:
-			request.session[_chave_evolucao(captura)] = passos
+	with transaction.atomic():
+		# trava o pokémon: dois cliques ao mesmo tempo não evoluem duas vezes
+		captura = get_object_or_404(PokemonCapturado.objects.select_for_update(),
+		                            pk=captura_id, jogador__usuario=request.user)
+		if Battle.objects.filter(status='active', participants__captured_pokemon=captura).exists():
+			messages.error(request, 'Termine a batalha em andamento antes de evoluir.')
+			passos = None
 		else:
-			messages.info(request, 'Este pokémon ainda não pode evoluir.')
+			passos = evoluir(captura)
+			if not passos:
+				messages.info(request, 'Este pokémon ainda não pode evoluir.')
+	if passos:
+		request.session[_chave_evolucao(captura)] = passos
 	return redirect('pokemon_detail', captura_id=captura.pk)
 
 
@@ -340,8 +366,8 @@ def choose_starter_view(request):
 		return redirect('my_pokemons')
 
 	if request.method == 'POST':
-		especie_id = request.POST.get('especie', '')
-		especie = EspeciePokemon.objects.filter(pk=especie_id).first() if especie_id.isdigit() else None
+		especie_id = parse_int(request.POST.get('especie'))
+		especie = EspeciePokemon.objects.filter(pk=especie_id).first() if especie_id is not None else None
 		if especie is None:
 			messages.error(request, 'Escolha um dos pokémon antes de confirmar.')
 			return redirect('choose_starter')
@@ -447,8 +473,8 @@ def pokemon_center(request):
 def heal_view(request):
 	"""Cura na hora, pagando moedas: um pokémon (campo 'pokemon') ou todos os desmaiados."""
 	perfil = request.user.perfiljogador
-	escolhido = request.POST.get('pokemon', '')
-	if escolhido.isdigit():
+	escolhido = parse_int(request.POST.get('pokemon'))
+	if escolhido is not None:
 		pokemons = [get_object_or_404(PokemonCapturado, pk=escolhido, jogador=perfil)]
 	else:
 		pokemons = list(fainted(perfil))

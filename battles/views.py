@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from core.security import parse_int, rate_limit
 from pokedex.gacha import calcular_raridade_geral
 from pokedex.models import EspeciePokemon, Move
 from pokedex.team import next_ready, team
@@ -441,8 +442,8 @@ def _with_prefix(message, action, my_side=1, is_pvp=False):
 @require_POST
 def choose_move_view(request, battle_id):
     battle = _get_my_battle(request, battle_id)
-    move_id = request.POST.get('move', '')
-    move = Move.objects.filter(pk=move_id).first() if move_id.isdigit() else None
+    move_id = parse_int(request.POST.get('move'))
+    move = Move.objects.filter(pk=move_id).first() if move_id is not None else None
     try:
         if battle.mode == 'pvp':
             # PvP: golpe OU troca (switch = id do participante reserva; o pvp.py confere tudo)
@@ -473,8 +474,8 @@ def flee_view(request, battle_id):
 @require_POST
 def throw_ball_view(request, battle_id):
     battle = _get_my_battle(request, battle_id)
-    item_id = request.POST.get('item', '')
-    ball = get_object_or_404(Item, pk=item_id if item_id.isdigit() else 0, kind=Item.KIND_POKEBALL)
+    ball = get_object_or_404(Item, pk=parse_int(request.POST.get('item'), default=0),
+                             kind=Item.KIND_POKEBALL)
     try:
         throw_ball(battle, request.user.perfiljogador, ball)
     except BattleError as error:
@@ -525,8 +526,11 @@ def auto_battle_view(request):
     })
 
 
+# ⚠ Cada clique roda até 20 batalhas inteiras no servidor: limite para ninguém travar o site
+#   clicando sem parar (6 rodadas por minuto por jogador).
 @login_required
 @require_POST
+@rate_limit('auto-battle', 6, 60)
 def auto_battle_start(request):
     """Começa uma rodada: vários encontros seguidos no automático, depois mostra o resumo."""
     perfil = request.user.perfiljogador
@@ -555,6 +559,7 @@ def auto_battle_summary(request, run_id):
 
 @login_required
 @require_POST
+@rate_limit('auto-battle-one', 20, 60)
 def battle_auto_view(request, battle_id):
     """Botão AUTO na tela de batalha: termina esta batalha no automático (com a regra de captura)."""
     battle = _get_my_battle(request, battle_id)
