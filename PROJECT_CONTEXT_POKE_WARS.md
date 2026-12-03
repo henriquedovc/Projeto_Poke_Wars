@@ -107,7 +107,7 @@ Six tiers: `comum`, `incomum`, `raro`, `epico`, `lendario`, `mitico`.
 HP: `(2*base + iv) * level // 100 + level + 10`. Other stats: `(2*base + iv) * level // 100 + 5` (no EVs/nature).
 
 ### 4.5 Damage (`battles/damage.py`)
-Official base-damage formula × modifier (STAB × type effectiveness × random 0.85–1.0 × crit 1.5 at 1/24). Status moves have no effect implemented yet.
+Official base-damage formula × modifier (STAB × type effectiveness × random 0.85–1.0 × crit 1.5 at 1/24, weather, screens, terrain...). All 751 moves have their Gen 9 effect (or fail when they need abilities/items/switching): see changelog "Motor de golpes completo".
 
 ---
 
@@ -206,9 +206,9 @@ Django docs (tutorial, Models/QuerySet, Authentication, management commands, tes
 - **Battle screen:** `/batalha/...` (BATALHAR button on the Pokémon detail page, "Batalha" in the menu); HP bars, 4 moves, turn log; per-type attack animations (CSS) + retro sounds (Web Audio) in `static/js/battle-fx.js`.
 - **Audio:** cries (`EspeciePokemon.cry_url`, command `popular_cries`) on capture and for the enemy at battle start; battle music `static/audio/dpp-trainer.mp3` (volume halved); site music pauses during cries/battle and fades back after the battle ends. Volumes: `ATTACK_VOLUME` (battle-fx.js), `BATTLE_VOLUME` (site.js).
 - **XP/levels:** `battles/experience.py`: XP = base_exp × enemy level / 7 (loser gets 1/3, fleeing 0); "medium fast" curve (level N = N³ XP); level up learns new moves. `PokemonCapturado.experiencia`, `EspeciePokemon.experiencia_base` (command `popular_experiencia`); XP bar on the detail page.
-- **Full moves:** PP + Struggle; stat stages (−6..+6); paralysis/burn/poison/sleep/freeze; drain, recoil, healing, multi-hit, flinch, high crit; the 37 variable-power moves (`battles/variable_power.py`); AI uses status moves. Move effect fields on `Move` (command `popular_efeitos_golpes`). Not yet: confusion, Protect, Leech Seed, 2-turn moves; weight/friendship/items (Low Kick etc. use fixed power).
+- **Full moves:** PP + Struggle; stat stages (−6..+6); paralysis/burn/poison/sleep/freeze; drain, recoil, healing, multi-hit, flinch, high crit; the 37 variable-power moves (`battles/variable_power.py`); AI uses status moves. Move effect fields on `Move` (command `popular_efeitos_golpes`). (Confusion, Protect, Leech Seed, 2-turn moves and weight: done, see "Motor de golpes completo".)
 - **UI:** home page at `/` (`core/views.py`, `templates/home.html`), Pokédex moved to `/pokedex/`; dark theme (later replaced, see "Novo visual").
-- **Populate commands (user runs):** `popular_pokedex`, `popular_movimentos`, `popular_cries`, `popular_experiencia`, `popular_efeitos_golpes`, `popular_evolucoes`.
+- **Populate commands (user runs):** `popular_pokedex`, `popular_movimentos`, `popular_cries`, `popular_experiencia`, `popular_efeitos_golpes`, `popular_evolucoes`, `popular_peso`.
 
 **2026-12-02 · Evolution**
 - Model `Evolucao` (origin → target, trigger, min level, item, raw conditions JSON), filled by `popular_evolucoes` (PokeAPI evolution chains). Rules in `pokedex/evolution.py`.
@@ -254,3 +254,9 @@ Django docs (tutorial, Models/QuerySet, Authentication, management commands, tes
 
 **2026-12-02 · Avisos no código**
 - Comentários "⚠" (só comentários) onde há armadilhas: cache `asset_v` (base.html, home.html, site.js, topo de todo CSS/JS, settings), navegação parcial do site.js, valores ligados a este .md, preços/usos que vivem no banco (shop/0002), ordem de `RARIDADE_CHOICES`, `IV_KEYS` repetido, middleware do inicial, cooldown em cache, e cabeçalho com o comando em cada `popular_*`.
+
+**2026-12-02 · Motor de golpes completo (regras da geração 9)**
+- Novos: `battles/move_data.py` (tabelas por golpe), `field.py` (clima, terreno, Trick Room/Gravity..., telas e armadilhas por lado → `Battle.field`), `volatile.py` (confusão, Leech Seed, prender, Substitute, golpe carregando/recarga/fúria, Disable/Taunt/Encore... → `BattleParticipant.volatile`; fim de turno na ordem oficial), `effects.py`, `status_moves.py` (handler por golpe de status). `damage.py`, `variable_power.py`, `battle.py` reescritos; `services.py`, `views.py`, `auto.py` integrados.
+- Confusão, Protect (1/3ⁿ seguido, falha se agir por último), Leech Seed, 2 turnos (Solar Beam, Fly/Dig/Dive...), recarga (Hyper Beam), Outrage/Rollout/Uproar/Bide, Toxic n/16, peso (Low Kick, Heavy Slam...), OHKO, Hidden Power, Metronome/Copycat/Sleep Talk, crítico por estágio, etc. Golpe obrigatório: tela mostra CONTINUAR e bloqueia pokébola; Mean Look/Wrap bloqueiam FUGIR; golpes bloqueados ficam desativados com o motivo. Roar/Whirlwind/Dragon Tail/Teleport encerram a batalha (status `ended`, sem XP).
+- Sem sistema de habilidade, item segurado, gênero ou troca voluntária: golpes que dependem disso falham (listas em `move_data.py`); U-turn e cia. só dão dano; Return/Frustration = 70.
+- `EspeciePokemon.peso` (hectogramas) + comando `popular_peso` (o usuário roda; sem peso, golpes de peso usam poder 60). Migrações `pokedex/0011`, `battles/0011`. CSS: chips novos em `battle.css`/`theme-retro.css`, `asset_v` = `2026-12-02-motor-golpes`. Testes `battles/test_moves.py` (282 no total).

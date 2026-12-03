@@ -39,8 +39,9 @@ from shop.models import InventoryItem, Item
 from .battle import MAX_TURNS, choose_best_move
 from .damage import use_move
 from .models import AutoBattleRun, AutoBattleSettings, Battle
-from .services import (IV_KEYS, BattleError, choose_move, flee, roll_wild_level,
+from .services import (IV_KEYS, BattleError, battle_field, choose_move, flee, roll_wild_level,
                        start_wild_battle, throw_ball, to_combatant)
+from .volatile import forced_move
 
 # ⚠ Regras documentadas no PROJECT_CONTEXT_POKE_WARS.md (changelog da fase 6): se mudar, atualize o .md.
 RARITY_ORDER = [key for key, _ in EspeciePokemon.RARIDADE_CHOICES]   # comum ... mitico
@@ -126,19 +127,25 @@ class _StrongestHit:
         return seq[-1]
 
 
-def could_knock_out(attacker, defender, move):
+def could_knock_out(attacker, defender, move, field=None):
     """O golpe poderia derrubar o defensor neste turno? (testa numa cópia, sem mexer na batalha)"""
     attacker_copy, defender_copy = copy.deepcopy(attacker), copy.deepcopy(defender)
-    use_move(attacker_copy, defender_copy, move, _StrongestHit())
+    # campo copiado também: o teste não pode mudar clima/telas da batalha de verdade
+    field_copy = copy.copy(field) if field is not None else None
+    if field_copy is not None:
+        field_copy.sides = copy.deepcopy(field.sides)
+        field_copy.rooms = dict(field.rooms)
+        field_copy.random_move = None   # Metronome na simulação: não sorteia no banco
+    use_move(attacker_copy, defender_copy, move, _StrongestHit(), field_copy)
     return defender_copy.is_fainted
 
 
-def time_to_throw(ball, mine, wild, best_move):
+def time_to_throw(ball, mine, wild, best_move, field=None):
     if ball.guaranteed_catch:
         return True
     if wild.current_hp <= wild.max_hp * THROW_HP_FRACTION:
         return True
-    return could_knock_out(mine, wild, best_move)
+    return could_knock_out(mine, wild, best_move, field)
 
 
 # ---------- lutar uma batalha no automático ----------
@@ -176,7 +183,12 @@ def auto_fight(battle, perfil, settings=None, rng=random):
             break
         mine, wild = _active(battle)
         my_combatant, wild_combatant = to_combatant(mine), to_combatant(wild)
-        best = choose_best_move(my_combatant, wild_combatant, rng)
+        if forced_move(my_combatant) is not None:
+            # recarregando / 2º turno de golpe carregado / Outrage: não dá para jogar pokébola
+            choose_move(battle, perfil, None, rng)
+            continue
+        field = battle_field(battle)
+        best = choose_best_move(my_combatant, wild_combatant, rng, field)
 
         if wanted and _last_one_in_danger(battle, perfil, mine, my_combatant):
             notes.append('Parou de jogar pokébolas para não perder a equipe: lutou para vencer.')
@@ -186,7 +198,7 @@ def auto_fight(battle, perfil, settings=None, rng=random):
             if ball is None:
                 notes.append('Sem pokébola para a captura automática: lutou para vencer.')
                 wanted = None
-            elif time_to_throw(ball, my_combatant, wild_combatant, best):
+            elif time_to_throw(ball, my_combatant, wild_combatant, best, field):
                 throw_ball(battle, perfil, ball, rng)
                 balls_thrown.append(ball.name)
                 continue
@@ -196,7 +208,7 @@ def auto_fight(battle, perfil, settings=None, rng=random):
     else:
         battle.refresh_from_db()
         if battle.status == 'active':   # trava de segurança: ninguém desmaia (ex.: só golpes de status)
-            flee(battle, perfil)
+            flee(battle, perfil, force=True)   # force: nem Mean Look segura a trava de segurança
             notes.append(f'Ninguém desmaiou em {MAX_TURNS} turnos: fugiu.')
 
     battle.refresh_from_db()
@@ -211,6 +223,8 @@ def _outcome(battle):
         return 'captured'
     if battle.status == 'fled':
         return 'fled'
+    if battle.status == 'ended':
+        return 'ended'   # Roar/Whirlwind/Dragon Tail mandou o selvagem embora
     if battle.status == 'finished':
         return 'won' if battle.winner_side == 1 else 'lost'
     return 'stopped'   # ainda aberta: o jogador vai lutar no manual
@@ -218,7 +232,7 @@ def _outcome(battle):
 
 OUTCOME_LABELS = {
     'won': 'Venceu', 'lost': 'Perdeu', 'captured': 'Capturou',
-    'fled': 'Fugiu', 'stopped': 'Parou para você lutar',
+    'fled': 'Fugiu', 'ended': 'Selvagem saiu', 'stopped': 'Parou para você lutar',
 }
 
 

@@ -448,6 +448,16 @@
 .status-chip--poison { background: #c77ad0; }
 .status-chip--sleep { background: #b7b7c8; }
 .status-chip--freeze { background: #96d9d6; }
+.status-chip--toxic { background: #a33ea1; color: #fff; }   /* Toxic: veneno que piora a cada turno */
+/* Efeitos temporários (confuso, semente, preso, carregando...) — battles/volatile.VOLATILE_LABELS */
+.volatile-chip { padding: 2px 6px; border: 2px solid #141a29; font-family: var(--font-pixel); font-size: 8px; line-height: 1.7; color: #141a29; background: #f4e3a0; }
+/* Linha de clima/terreno/telas acima do log */
+.battle-field { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.battle-field__chip { padding: 3px 8px; border: 2px solid #141a29; background: #d9e6ff; font-family: var(--font-pixel); font-size: 8px; color: #141a29; }
+/* Golpe bloqueado (Disable, Taunt...) e botão CONTINUAR do golpe obrigatório */
+.battle-move.is-blocked { opacity: .55; }
+.battle-move__blocked { font-size: 11px; font-style: italic; }
+.battle-move--forced { grid-column: 1 / -1; }
 .stage-chip { background: #9fd8a4; }
 .stage-chip--down { background: #f4a7a0; }
 

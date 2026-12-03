@@ -241,7 +241,9 @@ textarea { border-radius: 6px; }
 .battle-log__xp,
 .pokemon-detail__xp-text { color: #2a7392; }
 .status-chip,
-.stage-chip { border-radius: 4px; }
+.stage-chip,
+.volatile-chip,
+.battle-field__chip { border-radius: 4px; }
 
 /* ---------- tela de início ---------- */
 

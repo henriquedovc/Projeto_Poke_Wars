@@ -1,6 +1,8 @@
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pokedex.services import obter_golpes_por_nivel
+from .move_data import MOVE_OVERRIDES
 from .stats import calculate_hp, calculate_stat
+from .volatile import move_restriction
 
 IV_PADRAO_SELVAGEM = 15
 
@@ -51,10 +53,31 @@ class Combatant:
     sleep_turns: int = 0                          # turnos de sono que ainda faltam
     pp_used: dict = field(default_factory=dict)   # {'<id do Move>': quantos PP já gastou}
 
+    # Efeitos "voláteis" (confusão, Leech Seed, golpe carregando, Substitute...): dicionário
+    # salvo como JSON em BattleParticipant.volatile. Chaves e regras em battles/volatile.py.
+    volatile: dict = field(default_factory=dict)
+
+    # Contexto preenchido pelo services.py (não é salvo)
+    side: int = 0                      # 1 = jogador, 2 = selvagem (lado do Field)
+    weight: float = 0.0                # peso em kg (0 = desconhecido: golpes de peso usam poder 60)
+    ivs: dict = field(default_factory=dict)   # Hidden Power usa os IVs
+    base_attack: int = 0               # ataque base da espécie (Beat Up)
+    can_switch: bool = False           # tem alguém da equipe para entrar (Healing Wish, Memento...)
+    party_attacks: list = field(default_factory=list)   # ataque base de quem pode lutar (Beat Up)
+    fainted_allies: int = 0            # quantos da equipe já desmaiaram nesta batalha (Last Respects)
+
     # Só durante o turno (não é salvo)
     damage_taken: int = 0              # dano recebido neste turno (Counter, Mirror Coat...)
     damage_taken_category: str = ''
     flinched: bool = False             # recuou: perde a vez neste turno
+    has_moved: bool = False            # já agiu neste turno (Sucker Punch, Payback...)
+    chosen_move: object = None         # golpe escolhido para o turno (Sucker Punch, Me First)
+    protected: str = ''                # nome do golpe de proteção usado neste turno
+    endured: bool = False              # Endure: aguenta com 1 de HP neste turno
+    hit_by_foe: bool = False           # levou dano do oponente neste turno (Revenge, Avalanche)
+    stats_lowered: bool = False        # algum atributo caiu neste turno (Lash Out)
+    stats_raised: bool = False         # algum atributo subiu neste turno (Burning Jealousy)
+    turn_flags: dict = field(default_factory=dict)   # Focus Punch, Beak Blast, Magic Coat, Snatch...
 
     @property
     def is_fainted(self):
@@ -66,9 +89,13 @@ class Combatant:
             return None
         return max(0, move.pp - self.pp_used.get(str(move.move_id), 0))
 
-    def usable_moves(self):
-        """Golpes que ainda têm PP."""
-        return [m for m in self.moves if self.pp_left(m) != 0]
+    def usable_moves(self, opponent=None, field=None):
+        """
+        Golpes que ainda têm PP e não estão bloqueados (Disable, Taunt, Encore, Torment,
+        Heal Block, Throat Chop, Imprison, Gravity). Sem nenhum, o pokemon usa Struggle.
+        """
+        return [m for m in self.moves if self.pp_left(m) != 0
+                and not move_restriction(self, m, opponent, field)]
 
     def spend_pp(self, move):
         if move.move_id is not None:
@@ -77,8 +104,12 @@ class Combatant:
 
 
 def _to_battle_move(move):
-    """Converte um Move do banco para o formato leve usado na batalha."""
-    return BattleMove(
+    """
+    Converte um Move do banco para o formato leve usado na batalha.
+    Golpes com regra especial que a PokeAPI não descreve recebem os efeitos de
+    move_data.MOVE_OVERRIDES (ex.: golpes da geração 9 vêm sem efeitos).
+    """
+    battle_move = BattleMove(
         name=move.nome,
         type=move.tipo,
         category=move.categoria,
@@ -100,10 +131,55 @@ def _to_battle_move(move):
         min_hits=move.min_golpes,
         max_hits=move.max_golpes,
     )
+    for key, value in MOVE_OVERRIDES.get(move.nome, {}).items():
+        setattr(battle_move, key, value)
+    return battle_move
+
+
+def move_to_dict(move):
+    """BattleMove -> dicionário (para salvar golpes copiados por Mimic/Sketch/Transform)."""
+    return asdict(move)
+
+
+def move_from_dict(data):
+    return BattleMove(**data)
+
+
+STAT_FIELDS = ('attack', 'defense', 'sp_attack', 'sp_defense', 'speed')
+
+
+def apply_volatile_overrides(combatant):
+    """
+    Aplica na ficha o que os efeitos voláteis mudam de forma "permanente" na batalha:
+    Transform (tipos, atributos, golpes), Mimic/Sketch (golpe trocado), Soak/Conversion
+    (tipos), Power Trick/Power Split/Speed Swap (atributos) e Autotomize (peso).
+    Chamado pelo services.to_combatant depois de carregar o volatile salvo.
+    """
+    volatile = combatant.volatile
+    transform = volatile.get('transform')
+    if transform:
+        combatant.types = list(transform['types'])
+        for stat in STAT_FIELDS:
+            setattr(combatant, stat, transform['stats'][stat])
+        combatant.moves = [move_from_dict(m) for m in transform['moves']]
+        combatant.weight = transform.get('weight', combatant.weight)
+    for index, data in (volatile.get('move_slots') or {}).items():
+        index = int(index)
+        if index < len(combatant.moves):
+            combatant.moves[index] = move_from_dict(data)
+    if volatile.get('types'):
+        combatant.types = list(volatile['types'])
+    for stat, value in (volatile.get('stats') or {}).items():
+        setattr(combatant, stat, value)
+    if volatile.get('weight_loss'):
+        combatant.weight = max(0.1, combatant.weight - volatile['weight_loss']) if combatant.weight else 0
+    return combatant
 
 
 def _build(especie, level, ivs, moves, name):
     max_hp = calculate_hp(especie.hp_base, ivs['iv_hp'], level)
+    # peso: a PokeAPI dá em hectogramas (69 = 6,9 kg). Vazio = ainda não importado (popular_peso).
+    weight = (especie.peso or 0) / 10
     return Combatant(
         name=name,
         level=level,
@@ -116,6 +192,9 @@ def _build(especie, level, ivs, moves, name):
         sp_defense=calculate_stat(especie.defesa_especial_base, ivs['iv_defesa_especial'], level),
         speed=calculate_stat(especie.velocidade_base, ivs['iv_velocidade'], level),
         moves=[_to_battle_move(m) for m in moves],
+        weight=weight,
+        ivs=dict(ivs),
+        base_attack=especie.ataque_base,
     )
 
 

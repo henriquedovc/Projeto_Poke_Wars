@@ -12,14 +12,17 @@ from shop.models import InventoryItem, Item
 from . import auto
 from .capture import catch_chance, chance_label
 from .damage import SELF_TARGETS
+from .field import ROOM_LABELS, SIDE_LABELS, TERRAIN_LABELS, WEATHER_LABELS
 from .models import AutoBattleRun, Battle
-from .services import (IV_KEYS, BattleError, choose_move, flee, roll_wild_level, start_wild_battle,
-                       throw_ball, to_combatant)
+from .services import (IV_KEYS, BattleError, battle_field, choose_move, flee, roll_wild_level,
+                       start_wild_battle, throw_ball, to_combatant)
 from .variable_power import is_special_damage_move
+from .volatile import VOLATILE_LABELS, can_escape, forced_move, forced_reason, move_restriction
 
 CATEGORY_LABELS = {'fisico': 'Físico', 'especial': 'Especial', 'status': 'Status'}
 # Etiqueta curta de condição, como nos jogos
-STATUS_LABELS = {'paralysis': 'PAR', 'burn': 'QUE', 'poison': 'ENV', 'sleep': 'DOR', 'freeze': 'CON'}
+STATUS_LABELS = {'paralysis': 'PAR', 'burn': 'QUE', 'poison': 'ENV', 'toxic': 'TOX', 'sleep': 'DOR',
+                 'freeze': 'CON'}
 STAGE_LABELS = {
     'attack': 'Atq', 'defense': 'Def', 'special-attack': 'Atq Esp', 'special-defense': 'Def Esp',
     'speed': 'Vel', 'accuracy': 'Prec', 'evasion': 'Eva',
@@ -91,6 +94,11 @@ def battle_detail(request, battle_id):
 
     my_combatant = to_combatant(mine)
     opponent_combatant = to_combatant(opponent)
+    field = battle_field(battle)
+
+    # Golpe obrigatório (recarga, 2º turno do Fly/Solar Beam, Outrage...): só aparece CONTINUAR
+    forced = forced_move(my_combatant) if battle.status == 'active' else None
+    escape_ok, escape_reason = can_escape(my_combatant, field)
 
     moves = []
     for battle_move in my_combatant.moves:
@@ -103,9 +111,11 @@ def battle_detail(request, battle_id):
             'accuracy': battle_move.accuracy or '—',
             'pp_left': my_combatant.pp_left(battle_move),
             'pp': battle_move.pp,
+            # Disable, Taunt, Encore, Torment... ('' = pode usar)
+            'blocked': move_restriction(my_combatant, battle_move, opponent_combatant, field),
         })
-    # Sem PP em nenhum golpe (ou sem golpes): só resta o Struggle
-    only_struggle = not my_combatant.usable_moves()
+    # Sem PP em nenhum golpe utilizável (ou sem golpes): só resta o Struggle
+    only_struggle = not forced and not my_combatant.usable_moves(opponent_combatant, field)
 
     # Mostra o que aconteceu no último turno jogado
     last_turn = battle.turn if battle.status != 'active' else battle.turn - 1
@@ -133,10 +143,14 @@ def battle_detail(request, battle_id):
         'balls': balls,
         'wild_iv_rarity': wild_iv_rarity,
         'wild_iv_rarity_label': dict(EspeciePokemon.RARIDADE_CHOICES)[wild_iv_rarity],
-        'mine': _side_context(mine, my_combatant),
-        'opponent': _side_context(opponent, opponent_combatant),
+        'mine': _side_context(mine, my_combatant, field),
+        'opponent': _side_context(opponent, opponent_combatant, field),
         'moves': moves,
         'only_struggle': only_struggle,
+        'forced': {'name': forced.name.replace('-', ' '), 'reason': forced_reason(my_combatant)}
+        if forced else None,
+        'escape_blocked': '' if escape_ok else escape_reason,
+        'field_notes': _field_notes(field),
         'log': [_describe(action) for action in last_actions],
         'last_turn': last_turn,
         'turn_animation': turn_animation,
@@ -149,7 +163,39 @@ def battle_detail(request, battle_id):
     })
 
 
-def _side_context(participant, combatant):
+def _field_notes(field):
+    """Linha curta com clima, terreno, salas e telas/armadilhas de cada lado."""
+    notes = []
+    if field.weather:
+        notes.append(f"{WEATHER_LABELS.get(field.weather, field.weather)} ({field.weather_turns})")
+    if field.terrain:
+        notes.append(f"{TERRAIN_LABELS.get(field.terrain, field.terrain)} ({field.terrain_turns})")
+    for room, turns in field.rooms.items():
+        if turns and room in ROOM_LABELS:
+            notes.append(f"{ROOM_LABELS[room]} ({turns})")
+    for key, owner in (('1', 'seu lado'), ('2', 'lado selvagem')):
+        for name, value in field.sides[key].items():
+            if value and name in SIDE_LABELS:
+                notes.append(f"{SIDE_LABELS[name]} no {owner}")
+    return notes
+
+
+def _volatile_chips(combatant):
+    """Etiquetas dos efeitos temporários (confuso, semente, preso...) para o cartão."""
+    chips = []
+    for key, label in VOLATILE_LABELS.items():
+        value = combatant.volatile.get(key)
+        if value:
+            # Perish Song e Stockpile mostram o número (contagem / camadas)
+            if key == 'perish' and isinstance(value, int):
+                label = f'{label} {value}'
+            elif key == 'stockpile':
+                label = f'{label} {value}'
+            chips.append(label)
+    return chips
+
+
+def _side_context(participant, combatant, field=None):
     percent = round(participant.current_hp / combatant.max_hp * 100) if combatant.max_hp else 0
     if percent > 50:
         hp_color = 'high'
@@ -173,6 +219,7 @@ def _side_context(participant, combatant):
         'level_after': participant.level_after,
         'status': participant.status,
         'status_label': STATUS_LABELS.get(participant.status, ''),
+        'volatile': _volatile_chips(combatant) if field is not None else [],
         'stages': [
             {'label': STAGE_LABELS[stat], 'value': value}
             for stat, value in (participant.stat_stages or {}).items()
@@ -271,8 +318,8 @@ def _describe(action):
     attacker = action.attacker
     prefix = '' if attacker.side == 1 else 'O selvagem '
     lines = [f"{prefix}{_name(attacker)} usou {action.move_name.replace('-', ' ')}!"]
-    if not action.hit:
-        lines.append("Mas errou!")
+    if not action.hit and not action.messages:
+        lines.append("Mas errou!")   # quando falha por outro motivo (Protect, carregando...) a frase vem nas mensagens
     elif action.effectiveness == 0:
         lines.append("Não teve efeito...")
     elif action.damage:

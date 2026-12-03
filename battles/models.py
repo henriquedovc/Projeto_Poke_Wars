@@ -30,6 +30,7 @@ class Battle(models.Model):
         ('finished', 'Finalizada'),
         ('fled', 'Fugiu'),
         ('captured', 'Capturado'),
+        ('ended', 'Encerrada'),   # sem vencedor: Roar/Whirlwind, o selvagem fugiu (Teleport)...
     ]
 
     mode = models.CharField(max_length=10, choices=MODE_CHOICES, default='wild')
@@ -41,6 +42,8 @@ class Battle(models.Model):
                                        null=True, blank=True, related_name='+')
     # Pokelure que estava ativa quando este selvagem apareceu (fase 5; vazio = nenhuma)
     lure = models.ForeignKey(Item, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    # Campo da batalha: clima, terreno, Trick Room, telas e armadilhas de cada lado (battles/field.py)
+    field = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -78,6 +81,9 @@ class BattleParticipant(models.Model):
     status = models.CharField(max_length=20, blank=True, default='')   # 'paralysis', 'burn', 'poison', 'sleep', 'freeze'
     sleep_turns = models.PositiveSmallIntegerField(default=0)
     pp_used = models.JSONField(default=dict, blank=True)       # {'<id do Move>': PP gastos}
+    # Efeitos que duram enquanto está em campo: confusão, Leech Seed, golpe carregando,
+    # Substitute, Encore... (chaves em battles/volatile.py)
+    volatile = models.JSONField(default=dict, blank=True)
 
     # Preenchidos quando a batalha termina (só para pokemons de jogadores)
     xp_gained = models.PositiveIntegerField(default=0)

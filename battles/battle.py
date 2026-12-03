@@ -2,25 +2,28 @@
 Loop de batalha 1v1: jogador contra pokemon selvagem.
 
 Peças deste arquivo:
-- turn_order:        decide quem ataca primeiro no turno (prioridade, depois velocidade)
+- turn_order:        decide quem age primeiro (prioridade; empatou, velocidade; Trick Room inverte)
 - choose_best_move:  IA simples: compara o dano esperado dos golpes com o valor
-                     dos golpes de status (paralisar, baixar ataque, curar...)
+                     dos golpes de status (paralisar, confundir, Leech Seed, curar...)
 - run_turn:          executa um turno completo: os dois agem (se puderem) e, no fim,
-                     queimadura e veneno tiram HP
-- simulate_battle:   batalha automática até alguém desmaiar (base da "auto batalha")
+                     clima, Leech Seed, queimadura, veneno, Wish, Perish Song etc. (volatile.py)
+- simulate_battle:   batalha automática até alguém desmaiar
 
-Os detalhes de cada golpe (dano, PP, efeitos) ficam em damage.py.
-A captura com pokébola fica em capture.py + services.throw_ball.
-Ainda NÃO existe: troca de pokemon, confusão e outros
-efeitos "voláteis" (Leech Seed, Protect, golpes de 2 turnos...).
+Os detalhes de cada golpe ficam em damage.py (dano e fluxo) e status_moves.py (golpes de status
+únicos). Efeitos que duram (confusão, Protect, golpes de 2 turnos...) ficam em volatile.py e o
+clima/terreno/telas em field.py. A captura com pokébola fica em capture.py + services.throw_ball.
 """
 import random
 
 from .combatant import BattleMove
-from .damage import (SELF_TARGETS, STATUS_IMMUNE_TYPES, STATUS_INFLICTED, can_act,
-                     effective_stat, end_of_turn, use_move)
+from .damage import SELF_TARGETS, STATUS_IMMUNE_TYPES, STATUS_INFLICTED, effective_stat, use_move
+from .effects import has_type, is_grounded, status_blocked
+from .field import Field
+from .move_data import (CHARGE_MOVES, CONSECUTIVE_PROTECT, FIRST_TURN_MOVES, RECHARGE_MOVES,
+                        SELF_KO_MOVES, SEMI_INVULNERABLE_MOVES)
 from .type_chart import get_stab, get_type_multiplier
 from .variable_power import estimated_power
+from .volatile import (can_act, clear_lock, end_of_turn_effects, forced_move, move_restriction)
 
 # Golpe usado quando o pokemon não tem golpes ou acabou o PP de todos.
 # Como no jogo oficial, quem usa perde 1/4 do HP máximo (ver damage.py).
@@ -30,24 +33,31 @@ STRUGGLE = BattleMove(name='struggle', type='normal', category='fisico',
 MAX_TURNS = 100  # trava de segurança para a simulação nunca rodar para sempre
 
 
-def turn_order(first, first_move, second, second_move, rng=random):
+def turn_order(first, first_move, second, second_move, rng=random, field=None):
     """
     Devolve [(atacante, golpe, alvo), (atacante, golpe, alvo)] na ordem em que agem.
     Regra oficial: maior prioridade do golpe age antes; empatou, o mais rápido
-    (velocidade com estágios e paralisia); empatou de novo, sorteio 50/50.
+    (velocidade com estágios, paralisia e Tailwind); com Trick Room, o mais LENTO;
+    empatou de novo, sorteio 50/50.
     """
     a = (first, first_move, second)
     b = (second, second_move, first)
 
     if first_move.priority != second_move.priority:
         return [a, b] if first_move.priority > second_move.priority else [b, a]
-    first_speed, second_speed = effective_stat(first, 'speed'), effective_stat(second, 'speed')
+    first_speed = effective_stat(first, 'speed', field=field)
+    second_speed = effective_stat(second, 'speed', field=field)
     if first_speed != second_speed:
-        return [a, b] if first_speed > second_speed else [b, a]
+        faster_first = first_speed > second_speed
+        if field is not None and field.room('trick_room'):
+            faster_first = not faster_first
+        return [a, b] if faster_first else [b, a]
     return [a, b] if rng.random() < 0.5 else [b, a]
 
 
-def expected_damage_score(attacker, defender, move):
+# ---------- IA ----------
+
+def expected_damage_score(attacker, defender, move, field=None):
     """
     Nota usada pela IA para comparar golpes (não é o dano real, só uma estimativa):
     poder x STAB x efetividade x chance de acertar x (ataque / defesa certos).
@@ -61,37 +71,102 @@ def expected_damage_score(attacker, defender, move):
         ratio = effective_stat(attacker, 'special-attack') / effective_stat(defender, 'special-defense')
     accuracy = 1.0 if move.accuracy is None else move.accuracy / 100
     hits = 3 if (move.max_hits or 1) > 1 else 1
-    return (power * hits
-            * get_stab(move.type, attacker.types)
-            * get_type_multiplier(move.type, defender.types)
-            * accuracy
-            * ratio)
+    effectiveness = get_type_multiplier(move.type, defender.types)
+    if move.type == 'ground' and field is not None and not is_grounded(defender, field) \
+            and not has_type(defender, 'flying'):
+        effectiveness = 0
+    score = (power * hits * get_stab(move.type, attacker.types) * effectiveness * accuracy * ratio)
+    name = move.name
+    # Golpes com custo: vale menos (carrega 1 turno, recarrega, desmaia quem usa...)
+    if name in CHARGE_MOVES or name in SEMI_INVULNERABLE_MOVES or name in RECHARGE_MOVES:
+        score *= 0.6
+    if name in SELF_KO_MOVES:
+        score *= 0.3 if attacker.current_hp > attacker.max_hp / 4 else 1.2
+    if name == 'focus-punch':
+        score *= 0.5
+    return score
 
 
 # Quanto a IA "valoriza" cada golpe de status (na mesma escala do dano esperado)
-STATUS_VALUE = {'sleep': 70, 'paralysis': 60, 'freeze': 60, 'burn': 45, 'poison': 45}
+STATUS_VALUE = {'sleep': 70, 'paralysis': 60, 'freeze': 60, 'toxic': 55, 'burn': 45, 'poison': 45}
 
 
-def status_move_score(attacker, defender, move):
+def _would_fail(attacker, defender, move, field):
+    """A IA evita golpes que com certeza falham agora."""
+    name = move.name
+    volatile = attacker.volatile
+    if name in FIRST_TURN_MOVES and volatile.get('turns_active', 0) > 0:
+        return True
+    if name == 'dream-eater' and defender.status != 'sleep':
+        return True
+    if name in ('snore', 'sleep-talk') and attacker.status != 'sleep':
+        return True
+    if name in ('spit-up', 'swallow') and not volatile.get('stockpile'):
+        return True
+    if name in ('nightmare',) and defender.status != 'sleep':
+        return True
+    if name == 'leech-seed' and (has_type(defender, 'grass') or defender.volatile.get('leech_seed')):
+        return True
+    if name == 'yawn' and (defender.status or defender.volatile.get('yawn')):
+        return True
+    if move.ailment == 'confusion' and move.category == 'status' and defender.volatile.get('confusion'):
+        return True
+    if name in CONSECUTIVE_PROTECT and volatile.get('protect_count'):
+        return True
+    if name == 'substitute' and (volatile.get('substitute') or attacker.current_hp <= attacker.max_hp // 4):
+        return True
+    from .move_data import (ABILITY_MOVES_FAIL, DOUBLES_ONLY_MOVES, GENDER_MOVES_FAIL,
+                            ITEM_MOVES_FAIL, SWITCH_ONLY_MOVES)
+    if name in ITEM_MOVES_FAIL | ABILITY_MOVES_FAIL | GENDER_MOVES_FAIL | DOUBLES_ONLY_MOVES | SWITCH_ONLY_MOVES:
+        return True
+    return False
+
+
+def status_move_score(attacker, defender, move, field=None):
     """
     Nota de um golpe de status. Regras simples, para a IA não repetir golpe inútil:
-    - causar condição só vale se o alvo está sem condição e não é imune;
+    - causar condição/confusão/Leech Seed só vale se o alvo ainda não tem e não é imune;
     - aumentar o próprio atributo vale enquanto o HP está alto e o aumento é pequeno;
     - baixar atributo do alvo vale pouco, e nada se já baixou bastante;
-    - curar vale muito quando o HP está baixo.
+    - curar vale muito quando o HP está baixo; Substitute e telas valem um pouco.
+    Golpes de fuga, troca e campo (Roar, Teleport, armadilhas...) valem 0.
     """
     accuracy = 1.0 if move.accuracy is None else move.accuracy / 100
     hp_ratio = attacker.current_hp / max(1, attacker.max_hp)
     score = 0
+    name = move.name
     self_move = move.target in SELF_TARGETS
+    foe_hp_ratio = defender.current_hp / max(1, defender.max_hp)
 
-    if move.healing or move.name == 'rest':
+    healing = (move.healing > 0 and self_move) or name in ('rest', 'roost', 'moonlight', 'morning-sun',
+                                                           'synthesis', 'shore-up', 'wish', 'swallow')
+    if healing:
         score = 150 if hp_ratio < 0.4 else 0
 
     if move.ailment in STATUS_INFLICTED and not self_move:
         immune = any(t in STATUS_IMMUNE_TYPES[move.ailment] for t in defender.types if t)
-        if not defender.status and not immune:
+        if not defender.status and not immune and not status_blocked(defender, move.ailment, field, attacker):
             score = max(score, STATUS_VALUE[move.ailment])
+    if move.ailment == 'confusion' and not defender.volatile.get('confusion'):
+        score = max(score, 40)
+    if name == 'leech-seed':
+        score = max(score, 50)
+    if name == 'yawn' and not defender.status:
+        score = max(score, 45)
+    if name == 'substitute' and hp_ratio > 0.5:
+        score = max(score, 30)
+    if name in ('reflect', 'light-screen', 'aurora-veil', 'safeguard', 'mist') and field is not None \
+            and not field.side(attacker).get(name.replace('-', '_')):
+        score = max(score, 25)
+    if name == 'curse' and has_type(attacker, 'ghost') and hp_ratio > 0.6 \
+            and not defender.volatile.get('curse'):
+        score = max(score, 40)
+    if name == 'destiny-bond' and hp_ratio < 0.25:
+        score = max(score, 35)
+    if name == 'pain-split' and foe_hp_ratio - hp_ratio > 0.3:
+        score = max(score, 60)
+    if name in ('taunt', 'encore', 'disable', 'torment') and defender.volatile.get('last_move'):
+        score = max(score, 15)
 
     for change in move.stat_changes:
         if self_move or change['change'] > 0:
@@ -105,25 +180,35 @@ def status_move_score(attacker, defender, move):
     return score * accuracy
 
 
-def choose_best_move(attacker, defender, rng=random):
+def choose_best_move(attacker, defender, rng=random, field=None):
     """
     IA simples: escolhe o golpe com a maior nota (dano esperado ou valor do status).
-    Golpes sem PP ficam de fora. Sem nenhum golpe usável, usa Struggle.
+    Golpe obrigatório (carregando, recarregando, Outrage...) vem primeiro. Golpes sem PP ou
+    bloqueados (Disable, Taunt...) ficam de fora. Sem nenhum golpe usável, usa Struggle.
     """
-    moves = attacker.usable_moves()
+    forced = forced_move(attacker)
+    if forced is not None:
+        return forced
+    moves = attacker.usable_moves(defender, field)
     if not moves:
         return STRUGGLE
     scores = []
     for move in moves:
-        if move.category == 'status':
-            scores.append((status_move_score(attacker, defender, move), move))
+        if _would_fail(attacker, defender, move, field):
+            score = -1
+        elif move.category == 'status':
+            score = status_move_score(attacker, defender, move, field)
         else:
-            scores.append((expected_damage_score(attacker, defender, move), move))
+            score = expected_damage_score(attacker, defender, move, field)
+        scores.append((score, move))
     best_score = max(score for score, _ in scores)
-    if best_score == 0:
-        return rng.choice(moves)
+    if best_score <= 0:
+        sensible = [m for score, m in scores if score == 0] or moves
+        return rng.choice(sensible)
     return next(m for score, m in scores if score == best_score)
 
+
+# ---------- turno ----------
 
 def _event(kind, attacker, target, player, wild, hp_before, **extra):
     event = {
@@ -150,50 +235,136 @@ def _event(kind, attacker, target, player, wild, hp_before, **extra):
     return event
 
 
-def run_turn(player, player_move, wild, wild_move, rng=random):
+def _reset_turn(combatant):
+    combatant.damage_taken = 0
+    combatant.damage_taken_category = ''
+    combatant.flinched = False
+    combatant.has_moved = False
+    combatant.protected = ''
+    combatant.endured = False
+    combatant.hit_by_foe = False
+    combatant.stats_lowered = False
+    combatant.stats_raised = False
+    combatant.turn_flags = {}
+
+
+START_OF_TURN = {
+    'focus-punch': ('focus_punch', '{name} está se concentrando!'),
+    'beak-blast': ('beak_blast', '{name} começou a esquentar o bico!'),
+    'shell-trap': ('shell_trap', '{name} armou uma armadilha de casco!'),
+}
+
+
+def run_turn(player, player_move, wild, wild_move, rng=random, field=None):
     """
     Executa um turno. Quem desmaia antes de agir perde a vez.
     player_move=None: o jogador gastou o turno com outra coisa (ex.: jogou uma pokébola),
     então só o selvagem ataca.
+    field: campo da batalha (clima, terreno, telas...); sem ele, usa um campo vazio.
+    Se um golpe encerrar a batalha (Roar, Teleport...), field.outcome fica preenchido.
     Devolve a lista de eventos (um dicionário por ação), útil para a tela.
     """
+    field = field if field is not None else Field()
+    field.outcome = None
+    field.ion_deluge = False
+    field.guards = {'1': set(), '2': set()}
+    if not player.side:
+        player.side = 1
+    if not wild.side:
+        wild.side = 2
     for combatant in (player, wild):
-        combatant.damage_taken = 0
-        combatant.damage_taken_category = ''
-        combatant.flinched = False
+        _reset_turn(combatant)
+
+    # Golpe obrigatório (carregando, recarregando, Outrage...) passa por cima da escolha
+    if player_move is not None:
+        player_move = forced_move(player) or player_move
+    wild_move = forced_move(wild) or wild_move
+    player.chosen_move = player_move
+    wild.chosen_move = wild_move
 
     if player_move is None:
         order = [(wild, wild_move, player)]
+        player.has_moved = True
     else:
-        order = turn_order(player, player_move, wild, wild_move, rng)
+        order = turn_order(player, player_move, wild, wild_move, rng, field)
 
     events = []
+    state = {'hp': [player.current_hp, wild.current_hp]}
+
+    def emit(kind, attacker, messages, damage=0, **extra):
+        target = wild if attacker is player else player
+        event = _event(kind, attacker, target, player, wild, state['hp'],
+                       messages=list(messages), damage=damage, hit=bool(damage) or kind == 'move',
+                       **extra)
+        if kind == 'residual':
+            event['target_hp'] = attacker.current_hp
+            event['target_fainted'] = attacker.is_fainted
+        events.append(event)
+        state['hp'] = [player.current_hp, wild.current_hp]
+
+    # Começo do turno: Focus Punch, Beak Blast e Shell Trap avisam antes de todo mundo agir
+    for attacker, move, _target in order:
+        start = START_OF_TURN.get(move.name)
+        if start and not forced_move(attacker):
+            flag, text = start
+            attacker.turn_flags[flag] = True
+            emit('info', attacker, [text.format(name=attacker.name)])
+
     for attacker, move, target in order:
         if attacker.is_fainted or target.is_fainted:
             continue
-        hp_before = [player.current_hp, wild.current_hp]
-        able, message = can_act(attacker, rng)
-        if not able:
-            events.append(_event('cant_move', attacker, target, player, wild, hp_before,
-                                 messages=[message]))
+        attacker.turn_flags['moves_last'] = target.has_moved
+        if move.name == 'recharge':
+            attacker.volatile.pop('recharge', None)
+            attacker.has_moved = True
+            emit('cant_move', attacker, [f"{attacker.name} precisa recarregar!"])
             continue
-        if message:   # ex.: "acordou!", "descongelou!" (aparece antes do golpe)
-            events.append(_event('info', attacker, target, player, wild, hp_before,
-                                 messages=[message]))
-        result = use_move(attacker, target, move, rng)
-        events.append(_event('move', attacker, target, player, wild, hp_before, **result))
-        if target.is_fainted or attacker.is_fainted:
+        if attacker.volatile.get('sky_dropped'):
+            attacker.has_moved = True
+            emit('cant_move', attacker, [f"{attacker.name} está preso no ar e não consegue agir!"])
+            continue
+        # Encore aplicado neste turno: troca o golpe escolhido pelo do Encore
+        encore = attacker.volatile.get('encore')
+        if encore and move.name != encore['move'] and not forced_move(attacker):
+            move = next((m for m in attacker.moves if m.name == encore['move']), move)
+
+        able, message = can_act(attacker, rng, move, field)
+        if not able:
+            clear_lock(attacker, target)
+            attacker.has_moved = True
+            self_hit = attacker.turn_flags.get('confusion_damage', 0)
+            emit('residual' if self_hit else 'cant_move', attacker, [message], self_hit)
+            if attacker.is_fainted:
+                break
+            continue
+        if message:   # ex.: "acordou!", "descongelou!", "está confuso!" (antes do golpe)
+            emit('info', attacker, [message])
+
+        if not forced_move(attacker) and move.name != 'struggle':
+            reason = move_restriction(attacker, move, target, field)
+            if reason:
+                attacker.has_moved = True
+                emit('cant_move', attacker,
+                     [f"{attacker.name} não pode usar {move.name.replace('-', ' ')}! {reason}"])
+                continue
+
+        result = use_move(attacker, target, move, rng, field)
+        attacker.has_moved = True
+        extra = {k: result[k] for k in ('move', 'hit', 'damage', 'effectiveness', 'critical')}
+        before = state['hp']
+        event = _event('move', attacker, target, player, wild, before,
+                       messages=result['messages'], **extra)
+        event['move_used'] = move   # golpe que de fato foi usado (Encore pode ter trocado)
+        events.append(event)
+        state['hp'] = [player.current_hp, wild.current_hp]
+        if field.outcome or target.is_fainted or attacker.is_fainted:
             break
 
-    # Fim do turno: queimadura e veneno
-    for combatant, other in ((player, wild), (wild, player)):
-        if player.is_fainted or wild.is_fainted:
-            break
-        hp_before = [player.current_hp, wild.current_hp]
-        damage, message = end_of_turn(combatant)
-        if damage:
-            events.append(_event('residual', combatant, combatant, player, wild, hp_before,
-                                 hit=True, damage=damage, messages=[message]))
+    # Fim do turno (clima, Leech Seed, veneno, Wish, Perish Song...). Se o selvagem desmaiou,
+    # a batalha acabou e não tem fim de turno.
+    if not field.outcome and not wild.is_fainted:
+        end_of_turn_effects([player, wild], field, rng, emit)
+    field.turn += 1
     return events
 
 
@@ -201,13 +372,16 @@ def simulate_battle(player, wild, rng=random, max_turns=MAX_TURNS):
     """
     Batalha automática: os dois lados usam a IA até alguém desmaiar.
     Devolve {'winner': 'player' | 'wild' | None, 'turns': n, 'log': [eventos...]}.
-    winner None significa que bateu o limite de turnos (empate).
+    winner None significa que bateu o limite de turnos (empate) ou a batalha acabou sem
+    vencedor (Roar, Teleport...).
     """
     log = []
+    field = Field()
+    player.side, wild.side = 1, 2
     for turn in range(1, max_turns + 1):
-        player_move = choose_best_move(player, wild, rng)
-        wild_move = choose_best_move(wild, player, rng)
-        events = run_turn(player, player_move, wild, wild_move, rng)
+        player_move = choose_best_move(player, wild, rng, field)
+        wild_move = choose_best_move(wild, player, rng, field)
+        events = run_turn(player, player_move, wild, wild_move, rng, field)
         for event in events:
             event['turn'] = turn
         log.extend(events)
@@ -216,4 +390,6 @@ def simulate_battle(player, wild, rng=random, max_turns=MAX_TURNS):
             return {'winner': 'player', 'turns': turn, 'log': log}
         if player.is_fainted:
             return {'winner': 'wild', 'turns': turn, 'log': log}
+        if field.outcome:
+            return {'winner': None, 'turns': turn, 'log': log}
     return {'winner': None, 'turns': max_turns, 'log': log}

@@ -19,7 +19,7 @@
     <div class="battle-card">
       <div class="battle-card__title"><strong>{{ opponent.name }}</strong><span>NV. {{ opponent.level }}</span></div>
       <div class="battle-card__types">{% for t in opponent.types %}<span class="pokemon-detail__type">{{ t|title }}</span>{% endfor %}<span class="rarity rarity--{{ opponent.species.raridade }}" title="Raridade da espécie">{{ opponent.species.get_raridade_display }}</span><span class="rarity rarity--{{ wild_iv_rarity }}" title="Raridade dos IVs deste selvagem">IV {{ wild_iv_rarity_label }}</span></div>
-      <div class="battle-card__effects">{% if opponent.status %}<span class="status-chip status-chip--{{ opponent.status }}">{{ opponent.status_label }}</span>{% endif %}{% for stage in opponent.stages %}<span class="stage-chip{% if stage.value < 0 %} stage-chip--down{% endif %}">{{ stage.label }} {{ stage.value|stringformat:"+d" }}</span>{% endfor %}</div>
+      <div class="battle-card__effects">{% if opponent.status %}<span class="status-chip status-chip--{{ opponent.status }}">{{ opponent.status_label }}</span>{% endif %}{% for chip in opponent.volatile %}<span class="volatile-chip">{{ chip }}</span>{% endfor %}{% for stage in opponent.stages %}<span class="stage-chip{% if stage.value < 0 %} stage-chip--down{% endif %}">{{ stage.label }} {{ stage.value|stringformat:"+d" }}</span>{% endfor %}</div>
       <div class="battle-hp" role="img" aria-label="HP do selvagem: {{ opponent.current_hp }} de {{ opponent.max_hp }}">
         <span class="battle-hp__label">HP</span>
         <span class="battle-hp__bar"><span class="battle-hp__fill battle-hp__fill--{{ opponent.hp_color }}" style="--hp: {{ opponent.hp_percent }}%" data-max-hp="{{ opponent.max_hp }}"></span></span>
@@ -33,7 +33,7 @@
     <div class="battle-card">
       <div class="battle-card__title"><strong>{{ mine.name }}</strong><span>NV. {{ mine.level }}</span></div>
       <div class="battle-card__types">{% for t in mine.types %}<span class="pokemon-detail__type">{{ t|title }}</span>{% endfor %}</div>
-      <div class="battle-card__effects">{% if mine.status %}<span class="status-chip status-chip--{{ mine.status }}">{{ mine.status_label }}</span>{% endif %}{% for stage in mine.stages %}<span class="stage-chip{% if stage.value < 0 %} stage-chip--down{% endif %}">{{ stage.label }} {{ stage.value|stringformat:"+d" }}</span>{% endfor %}</div>
+      <div class="battle-card__effects">{% if mine.status %}<span class="status-chip status-chip--{{ mine.status }}">{{ mine.status_label }}</span>{% endif %}{% for chip in mine.volatile %}<span class="volatile-chip">{{ chip }}</span>{% endfor %}{% for stage in mine.stages %}<span class="stage-chip{% if stage.value < 0 %} stage-chip--down{% endif %}">{{ stage.label }} {{ stage.value|stringformat:"+d" }}</span>{% endfor %}</div>
       <div class="battle-hp" role="img" aria-label="Seu HP: {{ mine.current_hp }} de {{ mine.max_hp }}">
         <span class="battle-hp__label">HP</span>
         <span class="battle-hp__bar"><span class="battle-hp__fill battle-hp__fill--{{ mine.hp_color }}" style="--hp: {{ mine.hp_percent }}%" data-max-hp="{{ mine.max_hp }}"></span></span>
@@ -43,6 +43,10 @@
   </div>
 </section>
 
+{% if field_notes %}
+{# Clima, terreno, Trick Room, telas e armadilhas (o número é quantos turnos faltam) #}
+<p class="battle-field" aria-label="Condições do campo">{% for note in field_notes %}<span class="battle-field__chip">{{ note }}</span>{% endfor %}</p>
+{% endif %}
 <section class="pixel-panel battle-log" aria-live="polite">
   {% if log %}
     {% for line in log %}<p>{{ line }}</p>{% endfor %}
@@ -73,20 +77,33 @@
     {% endfor %}
   {% elif battle.status == 'fled' %}
     <p class="battle-log__result">Você fugiu da batalha.</p>
+  {% elif battle.status == 'ended' %}
+    {# Roar, Whirlwind, Dragon Tail ou Teleport tiraram o selvagem da batalha: sem XP nem moedas #}
+    <p class="battle-log__result">A batalha acabou: {{ opponent.name }} saiu de campo.</p>
   {% endif %}
 </section>
 
 {% if battle.status == 'active' %}
 <form method="post" action="{% url 'battle_choose_move' battle.pk %}" class="battle-moves" aria-label="Escolha um golpe">
   {% csrf_token %}
+  {% if forced %}
+    {# Golpe obrigatório: o servidor ignora o golpe enviado e usa o que está em andamento #}
+    <button class="battle-move battle-move--normal battle-move--forced" type="submit" name="move" value="">
+      <strong>CONTINUAR</strong>
+      <span>{{ mine.name }} {{ forced.reason }}</span>
+      <span>{% if forced.name != 'recharge' %}{{ forced.name }}{% else %}Perde este turno{% endif %}</span>
+    </button>
+  {% else %}
   {% for move in moves %}
-    <button class="battle-move battle-move--{{ move.type }}" type="submit" name="move" value="{{ move.id }}"{% if move.pp_left == 0 %} disabled{% endif %}>
+    <button class="battle-move battle-move--{{ move.type }}{% if move.blocked %} is-blocked{% endif %}" type="submit" name="move" value="{{ move.id }}"{% if move.pp_left == 0 or move.blocked %} disabled{% endif %}{% if move.blocked %} title="{{ move.blocked }}"{% endif %}>
       <strong>{{ move.name }}</strong>
       <span>{{ move.type|title }} · {{ move.category }}</span>
       <span>Poder {{ move.power }} · Precisão {{ move.accuracy }}</span>
+      {% if move.blocked %}<span class="battle-move__blocked">{{ move.blocked }}</span>{% endif %}
       <span class="battle-move__pp{% if move.pp_left == 0 %} is-empty{% endif %}">PP {{ move.pp_left }}/{{ move.pp }}</span>
     </button>
   {% endfor %}
+  {% endif %}
   {% if only_struggle %}
     {# Sem golpes ou sem PP em todos: só sobra o Struggle (que machuca quem usa) #}
     <button class="battle-move battle-move--normal" type="submit" name="move" value="">
@@ -97,7 +114,9 @@
 </form>
 <section class="battle-balls" aria-labelledby="battle-balls-title">
   <h2 class="battle-balls__title" id="battle-balls-title">Pokébolas</h2>
-  {% if balls %}
+  {% if forced %}
+  <p class="battle-balls__hint">{{ mine.name }} {{ forced.reason }}: não dá para usar a bolsa neste turno.</p>
+  {% elif balls %}
   <form method="post" action="{% url 'battle_throw_ball' battle.pk %}" class="battle-balls__list">
     {% csrf_token %}
     {% for ball in balls %}
@@ -131,7 +150,7 @@
   </form>
   <form method="post" action="{% url 'battle_flee' battle.pk %}">
     {% csrf_token %}
-    <button class="pixel-btn pixel-btn--secondary" type="submit">FUGIR</button>
+    <button class="pixel-btn pixel-btn--secondary" type="submit"{% if escape_blocked %} disabled title="{{ escape_blocked }}"{% endif %}>FUGIR</button>
   </form>
   <a class="auto-link" href="{% url 'auto_battle' %}">Regras da auto-batalha</a>
 </div>

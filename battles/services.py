@@ -14,8 +14,19 @@ Fluxo de uma batalha contra selvagem:
     Em vez de um golpe, o jogador pode jogar uma pokébola (throw_ball): se capturar,
     a batalha acaba (status 'captured'); se falhar, perde a vez e só o selvagem ataca.
 
+Estado salvo entre os turnos (motor completo de golpes):
+    - BattleParticipant.volatile: confusão, Leech Seed, golpe carregando, Substitute...
+      (battles/volatile.py). Some quando o pokemon sai (o próximo da equipe entra limpo).
+    - Battle.field: clima, terreno, Trick Room, telas, armadilhas (battles/field.py).
+    - Golpe obrigatório (2º turno do Solar Beam/Fly, recarga do Hyper Beam, Outrage...):
+      o jogador não escolhe; choose_move ignora o golpe enviado e o motor usa o obrigatório.
+    - Golpes bloqueados (Disable, Taunt, Encore...) levantam BattleError com o motivo.
+    - Roar/Whirlwind/Teleport/Dragon Tail podem encerrar a batalha: status 'ended'
+      (selvagem soprado/fugiu, sem XP) ou 'fled' (Teleport do jogador).
+
 No PvP será igual: o turno só é resolvido quando os dois jogadores escolheram.
 """
+import copy
 import random
 
 from django.db import transaction
@@ -25,14 +36,19 @@ from pokedex.evolution import evoluir
 from pokedex.gacha import sortear_ivs
 from pokedex.models import PokemonCapturado
 from pokedex.services import equipar_golpes_iniciais
-from pokedex.team import add_to_team_if_room, faint, next_ready
+from pokedex.models import Move
+from pokedex.team import add_to_team_if_room, faint, next_ready, team
 from shop.economy import add_coins, battle_coins
 from shop.lures import LURE_COOLDOWN_MINUTES, lose_lure
 from shop.models import InventoryItem, Item
 
 from .battle import STRUGGLE, choose_best_move, run_turn
 from .capture import catch_chance
-from .combatant import combatant_from_captured, combatant_from_species
+from .combatant import (_to_battle_move, apply_volatile_overrides, combatant_from_captured,
+                        combatant_from_species)
+from .field import Field
+from .move_data import NOT_CALLABLE
+from .volatile import can_escape, entry_hazards, forced_move, forced_reason, move_restriction
 from .experience import battle_xp, grant_experience, xp_for_level
 from .models import Battle, BattleAction, BattleParticipant
 
@@ -109,13 +125,60 @@ def to_combatant(participant):
             combatant = same_level
     else:
         combatant = combatant_from_species(participant.species, participant.level, participant.ivs)
+    combatant.side = participant.side
     if participant.pk:   # já existe no banco: usa o estado salvo, não o de começo de batalha
         combatant.current_hp = participant.current_hp
         combatant.stages = dict(participant.stat_stages or {})
         combatant.status = participant.status
         combatant.sleep_turns = participant.sleep_turns
         combatant.pp_used = dict(participant.pp_used or {})
+        combatant.volatile = copy.deepcopy(participant.volatile or {})
+        apply_volatile_overrides(combatant)   # Transform, Mimic, Soak, Power Trick...
     return combatant
+
+
+def _add_context(combatant, participant, battle):
+    """
+    Informações da equipe que alguns golpes usam (não ficam salvas na ficha):
+    can_switch (Healing Wish, Lunar Dance), party_attacks (Beat Up) e fainted_allies (Last Respects).
+    """
+    if participant.player is None:
+        combatant.party_attacks = [participant.species.ataque_base]
+        return combatant
+    used = battle.participants.filter(side=participant.side, captured_pokemon__isnull=False)
+    combatant.can_switch = next_ready(
+        participant.player, exclude_ids=used.values_list('captured_pokemon_id', flat=True)) is not None
+    combatant.party_attacks = [p.especie.ataque_base for p in team(participant.player)
+                               if not p.desmaiado or p.pk == participant.captured_pokemon_id]
+    combatant.fainted_allies = (battle.participants.filter(side=participant.side, current_hp=0)
+                                .exclude(pk=participant.pk).count())
+    return combatant
+
+
+def _move_lookup(name):
+    """Busca um golpe pelo nome no banco (Copycat, Mirror Move, Nature Power...)."""
+    move = Move.objects.filter(nome=name).first()
+    return _to_battle_move(move) if move else None
+
+
+def _random_move():
+    """Golpe sorteado para o Metronome (sem os que ele não pode chamar)."""
+    move = Move.objects.exclude(nome__in=NOT_CALLABLE).order_by('?').first()
+    return _to_battle_move(move) if move else None
+
+
+def battle_field(battle):
+    """Campo da batalha (clima, terreno, telas...) a partir do que está salvo."""
+    field = Field(battle.field)
+    field.turn = battle.turn
+    field.move_lookup = _move_lookup
+    field.random_move = _random_move
+    return field
+
+
+# Chaves do volatile que só valem durante o turno e não devem ser salvas
+def _clean_volatile(volatile):
+    return {key: value for key, value in volatile.items() if value not in (None, False, 0, {}, [])}
 
 
 def _save_state(participant, combatant):
@@ -125,12 +188,16 @@ def _save_state(participant, combatant):
     participant.status = combatant.status
     participant.sleep_turns = combatant.sleep_turns
     participant.pp_used = combatant.pp_used
+    participant.volatile = _clean_volatile(combatant.volatile)
 
 
 def _find_battle_move(combatant, move):
-    """Acha, entre os golpes que o pokemon conhece, o golpe com aquele id."""
+    """
+    Acha, entre os golpes que o pokemon conhece, o golpe com aquele id.
+    Sem golpe (None): usa o golpe obrigatório, se houver, ou o Struggle.
+    """
     if move is None:
-        return STRUGGLE
+        return forced_move(combatant) or STRUGGLE
     for battle_move in combatant.moves:
         if battle_move.move_id == move.pk:
             return battle_move
@@ -156,20 +223,30 @@ def choose_move(battle, perfil, move, rng=random):
             raise BattleError("Você não está nessa batalha.")
 
         combatant = to_combatant(mine)
-        if move is None and combatant.usable_moves():
-            raise BattleError("Escolha um golpe.")
-        if move is not None:
-            battle_move = _find_battle_move(combatant, move)   # levanta erro se não conhecer
-            if combatant.pp_left(battle_move) == 0:
-                raise BattleError(f"{move.nome.replace('-', ' ')} está sem PP.")
+        opponent = next((p for p in participants if p.side != mine.side), None)
+        foe = to_combatant(opponent) if opponent is not None else None
+        field = battle_field(battle)
+        if forced_move(combatant) is not None:
+            move = None   # golpe obrigatório (carregando, recarregando, Outrage...): o motor escolhe
+        else:
+            if move is None and combatant.usable_moves(foe, field):
+                raise BattleError("Escolha um golpe.")
+            if move is not None:
+                battle_move = _find_battle_move(combatant, move)   # levanta erro se não conhecer
+                if combatant.pp_left(battle_move) == 0:
+                    raise BattleError(f"{move.nome.replace('-', ' ')} está sem PP.")
+                reason = move_restriction(combatant, battle_move, foe, field)
+                if reason:
+                    raise BattleError(reason)
         mine.chosen_move = move
         mine.save(update_fields=['chosen_move'])
 
         for participant in participants:
             if participant.is_ai:
-                _choose_ai_move(participant, participants, rng)
+                _choose_ai_move(participant, participants, rng, field)
 
         if any(p.player_id is not None and p.chosen_move_id is None and _has_moves(p)
+               and forced_move(to_combatant(p)) is None and p.pk != mine.pk
                for p in participants):
             return []   # PvP: ainda falta o outro jogador
         return resolve_turn(battle, participants, rng)
@@ -189,10 +266,11 @@ def _has_moves(participant):
     return bool(to_combatant(participant).usable_moves())
 
 
-def _choose_ai_move(participant, participants, rng):
+def _choose_ai_move(participant, participants, rng, field=None):
     opponent = next(p for p in participants if p.side != participant.side)
-    best = choose_best_move(to_combatant(participant), to_combatant(opponent), rng)
-    participant.chosen_move_id = best.move_id
+    best = choose_best_move(to_combatant(participant), to_combatant(opponent), rng, field)
+    # golpe obrigatório (recarga) ou Struggle não têm Move no banco: fica vazio e o motor resolve
+    participant.chosen_move_id = best.move_id if forced_move(to_combatant(participant)) is None else None
     participant.save(update_fields=['chosen_move'])
 
 
@@ -204,21 +282,29 @@ def resolve_turn(battle, participants, rng=random, player_skips=False, first_ord
     side1 = next(p for p in participants if p.side == 1)
     side2 = next(p for p in participants if p.side == 2)
     c1, c2 = to_combatant(side1), to_combatant(side2)
+    _add_context(c1, side1, battle)
+    _add_context(c2, side2, battle)
+    field = battle_field(battle)
     move1 = None if player_skips else _find_battle_move(c1, side1.chosen_move)
     move2 = _find_battle_move(c2, side2.chosen_move)
 
-    events = run_turn(c1, move1, c2, move2, rng)
+    events = run_turn(c1, move1, c2, move2, rng, field)
 
+    moves_by_id = {}
     actions = []
     for order, event in enumerate(events, start=first_order):
         attacker = side1 if event['attacker_is_player'] else side2
         if event['kind'] == 'residual':
-            target = attacker   # queimadura/veneno: o próprio pokemon perde HP
+            target = attacker   # queimadura/veneno/Leech Seed: o próprio pokemon perde HP
         else:
             target = side2 if attacker is side1 else side1
         used = None
         if event['kind'] == 'move':
-            used = side1.chosen_move if attacker is side1 else side2.chosen_move
+            # o golpe que de fato saiu (Encore, golpe obrigatório e Metronome podem mudar)
+            move_id = getattr(event.get('move_used'), 'move_id', None)
+            if move_id is not None and move_id not in moves_by_id:
+                moves_by_id[move_id] = Move.objects.filter(pk=move_id).first()
+            used = moves_by_id.get(move_id)
         actions.append(BattleAction.objects.create(
             battle=battle, turn=battle.turn, order=order, kind=event['kind'],
             attacker=attacker, target=target, move=used, move_name=event['move'],
@@ -231,22 +317,32 @@ def resolve_turn(battle, participants, rng=random, player_skips=False, first_ord
         _save_state(participant, combatant)
         participant.chosen_move = None
         participant.save(update_fields=['current_hp', 'stat_stages', 'status', 'sleep_turns',
-                                        'pp_used', 'chosen_move'])
+                                        'pp_used', 'volatile', 'chosen_move'])
 
     if c1.is_fainted and side1.captured_pokemon is not None:
         faint(side1.captured_pokemon)   # fica de fora até ser curado no Centro Pokémon
+        field.side(1)['fainted_last_turn'] = battle.turn + 1   # Retaliate no próximo turno
+
+    outcome = field.outcome
+    battle.field = field.to_dict()
+    if outcome and not c2.is_fainted:
+        # Roar, Whirlwind, Dragon Tail ou Teleport encerraram a batalha (sem XP nem moedas)
+        battle.status = outcome['status']
+        battle.save()
+        return actions
 
     if c2.is_fainted:
         battle.status, battle.winner_side = 'finished', 1
     elif c1.is_fainted:
-        switch = _send_next(battle, side1, side2, order=first_order + len(actions))
+        switch = _send_next(battle, side1, side2, order=first_order + len(actions), field=field)
+        battle.field = field.to_dict()
         if switch is None:   # ninguém da equipe sobrou: perdeu
             battle.status, battle.winner_side = 'finished', 2
             lost = _lose_lure(battle, side1, side2, order=first_order + len(actions))
             if lost is not None:
                 actions.append(lost)
         else:
-            actions.append(switch)
+            actions.extend(switch)
             battle.turn += 1
     else:
         battle.turn += 1
@@ -257,11 +353,12 @@ def resolve_turn(battle, participants, rng=random, player_skips=False, first_ord
     return actions
 
 
-def _send_next(battle, fainted_participant, wild, order):
+def _send_next(battle, fainted_participant, wild, order, field=None):
     """
     O pokemon do jogador desmaiou: entra o próximo da equipe (na ordem escolhida) que não
-    está desmaiado e ainda não batalhou nesta batalha. Devolve a BattleAction 'switch'
-    (ou None se não sobrou ninguém).
+    está desmaiado e ainda não batalhou nesta batalha. Devolve a lista de BattleAction
+    ('switch' e, se houver armadilhas no lado do jogador, um 'info' com Spikes/Stealth Rock...)
+    ou None se não sobrou ninguém.
     """
     if fainted_participant.player is None:
         return None
@@ -283,12 +380,32 @@ def _send_next(battle, fainted_participant, wild, order):
     old_name = _display_name(fainted_participant)
     new_name = _display_name(newcomer)
     hp_now = [newcomer.current_hp, wild.current_hp]
-    return BattleAction.objects.create(
+    actions = [BattleAction.objects.create(
         battle=battle, turn=battle.turn, order=order, kind='switch',
         attacker=newcomer, target=wild, move_name=new_name, hit=True,
         target_hp_after=wild.current_hp, messages=[f"{old_name} desmaiou! Vai, {new_name}!"],
         hp_before=hp_now, hp_after=hp_now,
-    )
+    )]
+
+    # Armadilhas do lado do jogador (Spikes, Stealth Rock...) pegam quem acabou de entrar
+    if field is not None:
+        side = field.side(newcomer.side)
+        notes = []
+        if side.pop('healing_wish', None):
+            notes.append(f"{new_name} foi envolvido pelo desejo de cura!")
+        combatant = to_combatant(newcomer)
+        notes += entry_hazards(combatant, field)
+        if notes:
+            _save_state(newcomer, combatant)
+            newcomer.save(update_fields=['current_hp', 'stat_stages', 'status', 'sleep_turns',
+                                         'pp_used', 'volatile'])
+            actions.append(BattleAction.objects.create(
+                battle=battle, turn=battle.turn, order=order + 1, kind='residual',
+                attacker=newcomer, target=newcomer, move_name=new_name, hit=True,
+                damage=hp_now[0] - newcomer.current_hp, target_hp_after=newcomer.current_hp,
+                messages=notes, hp_before=hp_now, hp_after=[newcomer.current_hp, wild.current_hp],
+            ))
+    return actions
 
 
 def _lose_lure(battle, player_side, wild, order):
@@ -345,12 +462,21 @@ def _award_experience(battle, participants, coins=True):
                                         'coins_gained'])
 
 
-def flee(battle, perfil):
-    """Fugir da batalha selvagem (sempre funciona, por enquanto)."""
+def flee(battle, perfil, force=False):
+    """
+    Fugir da batalha selvagem. Sempre funciona, a não ser que o pokemon esteja preso
+    (Mean Look, Wrap, Ingrain...: ver volatile.can_escape). force=True ignora isso
+    (só a trava de segurança da auto-batalha usa).
+    """
     if battle.mode != 'wild' or battle.status != 'active':
         raise BattleError("Não dá para fugir dessa batalha.")
-    if not battle.participants.filter(player=perfil).exists():
+    mine = battle.participants.filter(player=perfil, active=True).select_related(
+        'species', 'captured_pokemon').first()
+    if mine is None:
         raise BattleError("Você não está nessa batalha.")
+    able, reason = can_escape(to_combatant(mine), battle_field(battle))
+    if not able and not force:
+        raise BattleError(reason)
     battle.status = 'fled'
     battle.save(update_fields=['status', 'updated_at'])
 
@@ -379,6 +505,10 @@ def throw_ball(battle, perfil, ball, rng=random):
         if mine is None:
             raise BattleError("Você não está nessa batalha.")
         wild = next(p for p in participants if p.side != mine.side)
+        my_combatant = to_combatant(mine)
+        if forced_move(my_combatant) is not None:
+            raise BattleError(f"{my_combatant.name} {forced_reason(my_combatant)}: "
+                              "não dá para usar a bolsa agora.")
 
         used = (InventoryItem.objects
                 .filter(player=perfil, item=ball, quantity__gte=1)
@@ -386,13 +516,18 @@ def throw_ball(battle, perfil, ball, rng=random):
         if not used:
             raise BattleError(f"Você não tem {ball.name}.")
 
-        max_hp = to_combatant(wild).max_hp
+        wild_combatant = to_combatant(wild)
+        max_hp = wild_combatant.max_hp
         chance = catch_chance(wild.species.capture_rate, ball, wild.current_hp, max_hp)
-        caught = ball.guaranteed_catch or rng.random() < chance
+        # Selvagem fora de alcance (Fly, Dig, Dive...): a pokébola erra, como nos jogos
+        out_of_reach = bool(wild_combatant.volatile.get('invulnerable'))
+        caught = not out_of_reach and (ball.guaranteed_catch or rng.random() < chance)
         hp_now = [mine.current_hp, wild.current_hp]
 
         messages = [f"Você jogou uma {ball.name}!"]
-        if caught:
+        if out_of_reach:
+            messages.append(f"{wild.species.nome} está fora de alcance! A pokébola errou.")
+        elif caught:
             messages.append(f"Peguei! {wild.species.nome} foi capturado!")
         else:
             messages.append(f"Ah, não! {wild.species.nome} escapou da pokébola!")
@@ -413,7 +548,7 @@ def throw_ball(battle, perfil, ball, rng=random):
         # Escapou: perdeu a vez, só o selvagem ataca
         for participant in participants:
             if participant.is_ai:
-                _choose_ai_move(participant, participants, rng)
+                _choose_ai_move(participant, participants, rng, battle_field(battle))
         mine.chosen_move = None
         mine.save(update_fields=['chosen_move'])
         return [action] + resolve_turn(battle, participants, rng, player_skips=True, first_order=2)

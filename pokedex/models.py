@@ -31,6 +31,10 @@ class EspeciePokemon(models.Model):
     cry_url = models.URLField(blank=True, null=True)   # áudio .ogg do grito, preenchido por popular_cries
     # XP que essa espécie dá ao ser derrotada (base_experience da PokeAPI), preenchido por popular_experiencia
     experiencia_base = models.IntegerField(blank=True, null=True)
+    # Peso em HECTOGRAMAS, como vem da PokeAPI (69 = 6,9 kg), preenchido por popular_peso.
+    # Usado pelos golpes de peso (Low Kick, Grass Knot, Heavy Slam, Heat Crash) e pelo Sky Drop.
+    # Vazio = ainda não importado: esses golpes usam poder 60 (ver battles/variable_power.py).
+    peso = models.PositiveIntegerField(blank=True, null=True)
 
     # Dados da PokeAPI usados para calcular a raridade da espécie
     capture_rate = models.IntegerField(default=255)  # 0 (difícil) a 255 (fácil)
