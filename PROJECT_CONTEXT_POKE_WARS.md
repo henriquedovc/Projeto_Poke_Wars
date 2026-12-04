@@ -273,3 +273,8 @@ Django docs (tutorial, Models/QuerySet, Authentication, management commands, tes
 - `core/security.py`: `parse_int` (formulário adulterado não dá 500), `rate_limit` (429 em `templates/429.html`): login 10/5 min por IP, cadastro 5 contas/dia por IP (anti-farm de kit inicial), desafio PvP 10/min, auto-batalha 6/min.
 - Corridas de clique duplo: batalha selvagem trava o perfil (não abre duas), fuga trava a batalha, gacha paga+captura em transação, cura no Centro não cobra duas vezes, evoluir trava o pokémon. Limpeza de capturas não apaga quem está numa batalha ativa e reorganiza a equipe.
 - Testes `jogadores/test_security.py` (308 no total).
+
+**2026-12-04 · Navbar nova + microanimações**
+- Logo SVG (pokébola com raio + "POKÉMON / BATTLE") no `base.html`; menu "Jogar" (Meus Pokémon, Equipe e batalha, Auto-batalha, PvP, + "Continuar batalha" se houver uma ativa) aberto por `static/js/nav.js`; link ativo marcado por `request.resolver_match.url_name`.
+- Equipe e Batalha unificadas: `/equipe/` virou "Equipe e batalha" (painel com selvagem/auto/PvP + faixa de batalha em andamento); `/batalha/` só redireciona (sem aviso). Context processor novo `battles.context_processors.active_battle`.
+- `static/css/motion.css` (último CSS): hover, entrada de página, menu, cabeçalho fixo em tela larga; tudo dentro de `prefers-reduced-motion: no-preference`; batalha e evolução ficam sem animação de entrada. `asset_v` = `2026-12-04-navbar-ui`. 309 testes.

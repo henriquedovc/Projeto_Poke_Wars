@@ -12,7 +12,7 @@
   ⚠ Segurança (CSP em core/settings.py -> SECURE_CSP): <script> escrito direto no HTML só roda
     com nonce="{{ csp_nonce }}", e onclick="..." nos elementos é bloqueado. JS novo vai num .js.
 {% endcomment %}
-{% with asset_v="2026-12-03-pvp" %}
+{% with asset_v="2026-12-04-navbar-ui" %}
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
@@ -50,6 +50,9 @@
   {# Visual Retrô GBA (padrão) e modo escuro: precisam ser os últimos CSS, porque sobrescrevem os outros #}
   <link rel="stylesheet" href="{% static 'css/theme-retro.css' %}?v={{ asset_v }}">
   <link rel="stylesheet" href="{% static 'css/theme-dark.css' %}?v={{ asset_v }}">
+  {% comment %}Logo, menu Jogar e microanimações (hover, entrada de página). Vem depois dos temas porque
+     tem regras para os dois (claro e [data-theme="dark"]). Tudo que mexe respeita prefers-reduced-motion.{% endcomment %}
+  <link rel="stylesheet" href="{% static 'css/motion.css' %}?v={{ asset_v }}">
   <script nonce="{{ csp_nonce }}">
     try {
       const introKey = 'pokemon-battle-intro-seen';
@@ -86,21 +89,70 @@
     <div class="preloader__bottom"><span id="loading-status">0%</span><span class="preloader__meter" aria-hidden="true"><span class="preloader__meter-fill"></span></span></div>
   </div>
   <header class="site-header">
+    {% comment %}
+      nav = nome da URL da página atual (core/urls.py e urls.py de cada app). Usado para marcar o
+      link ativo (aria-current) e o botão "Jogar" quando a página é uma das dele.
+      ⚠ Página nova que pertence ao menu Jogar: acrescente o nome dela no "in" do botão abaixo.
+      ⚠ O menu Jogar abre/fecha pelo static/js/nav.js (atributo data-open). Sem o JS ele não abre.
+    {% endcomment %}
+    {% with nav=request.resolver_match.url_name|default:"" %}
     <nav class="nav-inner" aria-label="Navegação principal">
-      <a class="brand" href="{% url 'home' %}"><span class="brand-mark" aria-hidden="true"></span>POKEMON<br>BATTLE</a>
+      {# Logo: emblema SVG (pokébola com raio) + nome em duas linhas. Cores no motion.css (.brand*) #}
+      <a class="brand" href="{% url 'home' %}" aria-label="Pokémon Battle: página inicial">
+        <svg class="brand__emblem" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <circle class="brand__ring" cx="24" cy="24" r="22.5"/>
+          <g class="brand__ball">
+            <path class="brand__ball-top" d="M5 24a19 19 0 0 1 38 0z"/>
+            <path class="brand__ball-bottom" d="M5 24a19 19 0 0 0 38 0z"/>
+            <rect class="brand__ball-band" x="5" y="21.6" width="38" height="4.8"/>
+            <circle class="brand__ball-button" cx="24" cy="24" r="6.2"/>
+            <circle class="brand__ball-core" cx="24" cy="24" r="2.6"/>
+          </g>
+          <path class="brand__bolt" d="M33.5 3.5 26 16h5.2l-3.4 9.5L37.5 12h-5.6l3.6-8.5z"/>
+        </svg>
+        <span class="brand__word" aria-hidden="true"><span class="brand__top">POKÉMON</span><span class="brand__main">BATTLE</span></span>
+      </a>
       <div class="nav-links">
-        <a href="{% url 'pokedex_list' %}">Pokédex</a>
+        <a href="{% url 'pokedex_list' %}"{% if nav == 'pokedex_list' %} aria-current="page"{% endif %}>Pokédex</a>
         {% if user.is_authenticated and not user.perfiljogador.inicial_escolhido %}
-          <a href="{% url 'choose_starter' %}">Escolher inicial</a>
+          <a href="{% url 'choose_starter' %}"{% if nav == 'choose_starter' %} aria-current="page"{% endif %}>Escolher inicial</a>
         {% elif user.is_authenticated %}
-          <a href="{% url 'gacha' %}">Capturar</a>
-          <a href="{% url 'my_pokemons' %}">Meus Pokémon</a>
-          <a href="{% url 'team' %}">Equipe</a>
-          <a href="{% url 'battle_home' %}">Batalha</a>
-          {# pvp_invites vem de battles/context_processors.py (desafios recebidos esperando resposta) #}
-          <a href="{% url 'pvp_lobby' %}">PvP{% if pvp_invites %} <span class="nav-badge" title="Desafios esperando sua resposta">{{ pvp_invites }}</span>{% endif %}</a>
-          <a href="{% url 'pokemon_center' %}">Centro</a>
-          <a href="{% url 'shop' %}">Loja</a>
+          <a href="{% url 'gacha' %}"{% if nav == 'gacha' %} aria-current="page"{% endif %}>Capturar</a>
+          {# Menu "Jogar": Meus Pokémon, Equipe e batalha (Equipe + Batalha unificadas), Auto-batalha e PvP #}
+          <div class="nav-menu" data-nav-menu>
+            <button class="nav-menu__trigger{% if nav and nav in 'my_pokemons pokemon_detail team battle_detail auto_battle auto_battle_summary pvp_lobby' %} is-current{% endif %}" type="button" aria-expanded="false" aria-controls="nav-menu-jogar">
+              Jogar
+              {# pvp_invites vem de battles/context_processors.py (desafios recebidos esperando resposta) #}
+              {% if pvp_invites %}<span class="nav-badge" title="Desafios PvP esperando sua resposta">{{ pvp_invites }}</span>{% elif active_battle_id %}<span class="live-dot" title="Batalha em andamento"></span>{% endif %}
+              <svg class="nav-menu__chevron" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="nav-menu__panel" id="nav-menu-jogar">
+              {% if active_battle_id %}
+              <a class="nav-menu__item nav-menu__item--live" href="{% url 'battle_detail' active_battle_id %}"{% if nav == 'battle_detail' %} aria-current="page"{% endif %}>
+                <span class="nav-menu__icon" aria-hidden="true"><span class="live-dot"></span></span>
+                <span class="nav-menu__text"><strong>Continuar batalha</strong><small>Você tem uma batalha em andamento</small></span>
+              </a>
+              {% endif %}
+              <a class="nav-menu__item" href="{% url 'my_pokemons' %}"{% if nav == 'my_pokemons' %} aria-current="page"{% endif %}>
+                <span class="nav-menu__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg></span>
+                <span class="nav-menu__text"><strong>Meus Pokémon</strong><small>Coleção, filtros e detalhes</small></span>
+              </a>
+              <a class="nav-menu__item" href="{% url 'team' %}"{% if nav == 'team' %} aria-current="page"{% endif %}>
+                <span class="nav-menu__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 1 10 10h-6.2a3.9 3.9 0 0 0-7.6 0H2A10 10 0 0 1 12 2zm0 7.6a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8zM2 13.5h6.3a3.9 3.9 0 0 0 7.4 0H22A10 10 0 0 1 2 13.5z"/></svg></span>
+                <span class="nav-menu__text"><strong>Equipe e batalha</strong><small>Ordem da equipe e batalha contra selvagens</small></span>
+              </a>
+              <a class="nav-menu__item" href="{% url 'auto_battle' %}"{% if nav == 'auto_battle' or nav == 'auto_battle_summary' %} aria-current="page"{% endif %}>
+                <span class="nav-menu__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg></span>
+                <span class="nav-menu__text"><strong>Auto-batalha</strong><small>Vários encontros com regras por raridade</small></span>
+              </a>
+              <a class="nav-menu__item" href="{% url 'pvp_lobby' %}"{% if nav == 'pvp_lobby' %} aria-current="page"{% endif %}>
+                <span class="nav-menu__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M5 4l10 10M19 4 9 14M4 17l3 3M20 17l-3 3M7 14l3 3M17 14l-3 3"/></svg></span>
+                <span class="nav-menu__text"><strong>PvP{% if pvp_invites %} <span class="nav-badge">{{ pvp_invites }}</span>{% endif %}</strong><small>Desafie outros treinadores</small></span>
+              </a>
+            </div>
+          </div>
+          <a href="{% url 'pokemon_center' %}"{% if nav == 'pokemon_center' %} aria-current="page"{% endif %}>Centro</a>
+          <a href="{% url 'shop' %}"{% if nav == 'shop' %} aria-current="page"{% endif %}>Loja</a>
         {% endif %}
       </div>
       <div class="nav-actions">
@@ -123,6 +175,7 @@
         <button id="sound-toggle" class="sound-toggle" type="button" aria-label="Ativar música e efeitos sonoros" aria-pressed="false" title="Ativar som">♪̸</button>
       </div>
     </nav>
+    {% endwith %}
   </header>
   <main class="site-main">
     {% if messages %}<ul class="message-list" role="status">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
@@ -130,6 +183,7 @@
   </main>
   <footer class="site-footer">POKEMON BATTLE <span>✦</span> SUA JORNADA COMEÇA AQUI</footer>
   <script defer src="{% static 'js/theme.js' %}?v={{ asset_v }}"></script>
+  <script defer src="{% static 'js/nav.js' %}?v={{ asset_v }}"></script>
   <script defer src="{% static 'js/battle-fx.js' %}?v={{ asset_v }}"></script>
   <script defer src="{% static 'js/site.js' %}?v={{ asset_v }}"></script>
   <script defer src="{% static 'js/evolution.js' %}?v={{ asset_v }}"></script>

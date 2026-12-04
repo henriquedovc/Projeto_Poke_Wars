@@ -17,3 +17,20 @@ def pvp_invites(request):
     count = PvpChallenge.objects.filter(opponent=user.perfiljogador, status='pending',
                                         created_at__gte=limit).count()
     return {'pvp_invites': count}
+
+
+def active_battle(request):
+    """
+    Id da batalha em andamento do jogador (selvagem ou PvP), ou None.
+    Usado no menu "Jogar" do cabeçalho (item "Continuar batalha") e no painel de batalha da
+    página Equipe e batalha (pokedex/team.html).
+    ⚠ Registrado em core/settings.py (TEMPLATES -> context_processors). Roda em toda página:
+      é uma consulta só (status + participante), mantenha leve.
+    """
+    user = getattr(request, 'user', None)
+    if user is None or not user.is_authenticated or not hasattr(user, 'perfiljogador'):
+        return {}
+    from .models import Battle
+    battle_id = (Battle.objects.filter(status='active', participants__player=user.perfiljogador)
+                 .values_list('pk', flat=True).first())
+    return {'active_battle_id': battle_id}

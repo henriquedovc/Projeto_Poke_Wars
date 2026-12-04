@@ -96,6 +96,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'shop.context_processors.active_lure',
                 'battles.context_processors.pvp_invites',   # selo de desafios PvP no cabeçalho
+                'battles.context_processors.active_battle', # "Continuar batalha" no menu Jogar e na Equipe
             ],
         },
     },

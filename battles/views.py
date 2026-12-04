@@ -37,12 +37,15 @@ def _active_battle(perfil):
 
 @login_required
 def battle_home(request):
-    """Link 'Batalha' do menu: abre a batalha em andamento ou explica como começar uma."""
+    """
+    Atalho /batalha/: abre a batalha em andamento ou cai na página "Equipe e batalha" (/equipe/).
+    Equipe e Batalha eram duas entradas no menu para quase a mesma tela; agora a página da
+    equipe é o ponto de partida das batalhas (painel com selvagem, auto-batalha e PvP), então
+    aqui não precisa mais de aviso. A URL continua existindo para links antigos (home, captura).
+    """
     battle = _active_battle(request.user.perfiljogador)
     if battle:
         return redirect('battle_detail', battle_id=battle.pk)
-    messages.info(request, "Monte sua equipe e clique em BATALHAR para encontrar um selvagem. "
-                           "Na batalha, dá para jogar pokébolas e capturá-lo.")
     return redirect('team')
 
 

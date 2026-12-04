@@ -516,6 +516,16 @@ class BattleViewTests(BattleServiceTests):
         resposta = self.client.get(reverse('battle_home'))
         self.assertRedirects(resposta, reverse('battle_detail', args=[battle.pk]))
 
+    def test_menu_jogar_e_equipe_mostram_continuar_batalha(self):
+        # Menu "Jogar" do cabeçalho + painel da página Equipe e batalha (context processor active_battle)
+        from django.urls import reverse
+        battle = self._start()
+        pagina = self.client.get(reverse('team'))
+        self.assertContains(pagina, 'data-nav-menu')
+        self.assertContains(pagina, 'Continuar batalha')
+        self.assertContains(pagina, 'Você tem uma batalha em andamento')
+        self.assertContains(pagina, reverse('battle_detail', args=[battle.pk]))
+
     def test_so_o_cry_do_inimigo_vai_para_a_tela(self):
         from django.urls import reverse
         self.charmander.cry_url = 'https://exemplo.com/cries/4.ogg'   # inimigo

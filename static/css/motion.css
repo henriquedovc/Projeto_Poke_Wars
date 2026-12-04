@@ -1,0 +1,368 @@
+/* ⚠ Mudou este arquivo? Troque o valor de asset_v no começo de templates/base.html (senão o navegador usa a versão antiga do cache). */
+/*
+ * Logo do cabeçalho, menu "Jogar" e microanimações do site (hover, entrada de página, toques).
+ *
+ * Carregado por ÚLTIMO no base.html (depois de theme-retro.css e theme-dark.css), por isso
+ * tem regras para os dois temas: o padrão é o claro (Retrô GBA) e [data-theme="dark"] ajusta.
+ * Cores só dos tokens de styles.css / theme-dark.css, para os dois temas funcionarem.
+ *
+ * ⚠ Movimento: tudo que anima fica dentro de @media (prefers-reduced-motion: no-preference).
+ *   Quem pede menos movimento no sistema vê o site parado (e o styles.css ainda zera as
+ *   durações como segurança). Animação nova: coloque dentro desse @media.
+ * ⚠ Entrada de página: os filhos de .site-main animam quando aparecem. Na navegação parcial
+ *   (site.js) o conteúdo é trocado e a animação roda de novo sozinha. A tela de batalha fica
+ *   de fora (.site-main:has(.battle-arena)): ela é recarregada a cada jogada e a animação
+ *   brigaria com os efeitos de ataque do battle-fx.js.
+ */
+
+/* ======================================================================
+   Logo (base.html: .brand)
+   ====================================================================== */
+
+.brand { gap: 12px; font-size: inherit; line-height: 1; }
+.brand__emblem { width: 44px; height: 44px; flex: none; overflow: visible; }
+.brand__ring { fill: none; stroke: rgb(255 255 255 / 22%); stroke-width: 1.5; stroke-dasharray: 4 3.2; }
+.brand__ball-top { fill: var(--red); }
+.brand__ball-bottom { fill: #f3f7ef; }
+.brand__ball-band { fill: #22303c; }
+.brand__ball-button { fill: #f3f7ef; stroke: #22303c; stroke-width: 2.6; }
+.brand__ball-core { fill: #22303c; }
+.brand__bolt { fill: var(--yellow); stroke: #22303c; stroke-width: 1.6; stroke-linejoin: round; }
+.brand__ball,
+.brand__bolt,
+.brand__ring { transform-box: fill-box; transform-origin: center; }
+
+.brand__word { display: grid; gap: 5px; }
+.brand__top {
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: .42em;
+  color: var(--yellow);
+  line-height: 1;
+}
+.brand__main {
+  font-family: var(--font-logo);
+  font-size: 17px;
+  letter-spacing: .06em;
+  line-height: 1;
+  /* texto com brilho: o gradiente fica parado e só anda no hover (abaixo) */
+  background: linear-gradient(100deg, #fffdf5 0 40%, #fff3b8 47%, #ffffff 50%, #fff3b8 53%, #fffdf5 60% 100%) 120% 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(2px 2px 0 var(--red-deep));
+}
+[data-theme="dark"] .brand__ring { stroke: rgb(255 255 255 / 14%); }
+[data-theme="dark"] .brand__main { filter: drop-shadow(2px 2px 0 #8f2f2b); }
+
+@media (max-width: 520px) {
+  .brand__emblem { width: 36px; height: 36px; }
+  .brand__top { font-size: 10px; }
+  .brand__main { font-size: 13px; }
+  /* celular: some o "Olá, fulano" para moedas/Sair/tema/som caberem ao lado do logo */
+  .nav-user { display: none; }
+}
+/* celular estreito: só o emblema (o nome continua no aria-label do link) */
+@media (max-width: 420px) {
+  .brand__word { display: none; }
+}
+
+/* ======================================================================
+   Links do cabeçalho: sublinhado que cresce do centro
+   (substitui o border-bottom do theme-retro.css)
+   ====================================================================== */
+
+.nav-links a,
+.nav-menu__trigger { position: relative; border-bottom: 0; }
+.nav-links > a::after,
+.nav-menu__trigger::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--yellow);
+  transform: scaleX(0);
+  transform-origin: center;
+}
+.nav-links > a:hover::after,
+.nav-links > a[aria-current=page]::after,
+.nav-menu__trigger.is-current::after { transform: scaleX(1); }
+.nav-links > a:hover:not([aria-current=page])::after { opacity: .5; }
+
+/* ======================================================================
+   Menu "Jogar" (base.html [data-nav-menu], abre pelo static/js/nav.js)
+   ====================================================================== */
+
+.nav-menu { position: relative; }
+.nav-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 23px;
+  line-height: 1.4;
+  color: #d6e7e8;
+}
+.nav-menu__trigger:hover,
+.nav-menu__trigger.is-current,
+.nav-menu[data-open] .nav-menu__trigger { color: #fff; }
+.nav-menu__chevron { width: 12px; height: 12px; }
+.nav-menu[data-open] .nav-menu__chevron { transform: rotate(180deg); }
+[data-theme="dark"] .nav-menu__trigger { color: var(--ink-soft); }
+[data-theme="dark"] .nav-menu__trigger:hover,
+[data-theme="dark"] .nav-menu__trigger.is-current,
+[data-theme="dark"] .nav-menu[data-open] .nav-menu__trigger { color: var(--ink); }
+
+.nav-menu__panel {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 50%;
+  z-index: 60;
+  width: 330px;
+  padding: 8px;
+  display: grid;
+  gap: 2px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 3px solid var(--line);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px var(--frame), 6px 6px 0 var(--shadow);
+  /* fechado: invisível e sem receber clique (visibility deixa a transição funcionar) */
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -6px) scale(.97);
+  transform-origin: top center;
+}
+/* setinha apontando para o botão */
+.nav-menu__panel::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: calc(50% - 8px);
+  width: 14px;
+  height: 14px;
+  background: var(--surface);
+  border-left: 3px solid var(--line);
+  border-top: 3px solid var(--line);
+  transform: rotate(45deg);
+  border-radius: 3px 0 0 0;
+}
+.nav-menu[data-open] .nav-menu__panel {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0) scale(1);
+}
+[data-theme="dark"] .nav-menu__panel {
+  border-width: 1px;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 45%);
+}
+[data-theme="dark"] .nav-menu__panel::before { border-width: 1px 0 0 1px; top: -8px; }
+
+/* ⚠ Os itens são <a> dentro de .nav-links: as regras ".nav-links a" (cor clara, fonte, padding)
+   dos temas pegariam neles. Por isso o seletor mais forte ".site-header .nav-links .nav-menu__item". */
+.site-header .nav-links .nav-menu__item {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: inherit;
+  line-height: 1.3;
+}
+.site-header .nav-links .nav-menu__item:hover,
+.site-header .nav-links .nav-menu__item:focus-visible { background: var(--paper-deep); color: var(--ink); }
+.nav-menu__item:focus-visible { outline-offset: -2px; }
+.nav-menu__item[aria-current=page] { background: var(--paper-deep); box-shadow: inset 3px 0 0 var(--yellow); }
+.nav-menu__icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--yellow);
+  color: var(--on-accent);
+  border: 2px solid var(--line);
+}
+.nav-menu__icon svg { width: 22px; height: 22px; }
+.nav-menu__item:nth-of-type(2n) .nav-menu__icon { background: var(--blue); }
+.nav-menu__item--live .nav-menu__icon { background: var(--red); }
+.nav-menu__text { display: grid; gap: 1px; min-width: 0; }
+.nav-menu__text strong { font-family: var(--font-pixel); font-size: 11px; line-height: 1.6; font-weight: 600; }
+.nav-menu__text small { font-size: 18px; line-height: 1.25; color: var(--ink-soft); }
+[data-theme="dark"] .nav-menu__icon { border-color: transparent; }
+[data-theme="dark"] .site-header .nav-links .nav-menu__item:hover,
+[data-theme="dark"] .site-header .nav-links .nav-menu__item:focus-visible,
+[data-theme="dark"] .site-header .nav-links .nav-menu__item[aria-current=page] { background: #1c2430; }
+
+/* celular: o menu ocupa a largura da linha de links */
+@media (max-width: 800px) {
+  .nav-links { position: relative; }
+  .nav-menu { position: static; }
+  .nav-menu__panel { left: 0; right: 0; width: auto; transform: translateY(-6px) scale(.98); top: calc(100% + 10px); }
+  .nav-menu[data-open] .nav-menu__panel { transform: none; }
+  .nav-menu__panel::before { display: none; }
+}
+
+/* bolinha "ao vivo" (batalha em andamento): menu, botão Jogar e painel da Equipe */
+.live-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 85%);
+  flex: none;
+}
+.nav-menu__icon .live-dot { width: 12px; height: 12px; }
+
+/* ======================================================================
+   Cabeçalho fixo no topo (só em telas largas; no celular ele tem 2 linhas e tomaria espaço)
+   html.is-scrolled vem do nav.js
+   ====================================================================== */
+
+@media (min-width: 801px) {
+  .site-header { position: sticky; top: 0; z-index: 50; }
+  .is-scrolled .site-header { box-shadow: 0 6px 18px rgb(16 32 40 / 28%); }
+  [data-theme="dark"].is-scrolled .site-header { box-shadow: 0 6px 18px rgb(0 0 0 / 50%); }
+}
+
+/* ======================================================================
+   Hover que vale com ou sem movimento (só cor/sombra)
+   ====================================================================== */
+
+.shop-card,
+.team-candidate,
+.battle-mode,
+.starter-card { transition: box-shadow .2s, border-color .2s, transform .2s; }
+
+/* ======================================================================
+   Animações (desligadas para quem pede menos movimento)
+   ====================================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* --- logo --- */
+  .brand__ball { transition: transform .6s cubic-bezier(.34, 1.56, .64, 1); }
+  .brand__bolt { transition: transform .35s ease; }
+  .brand__ring { animation: brand-ring 18s linear infinite; }
+  .brand:hover .brand__ball,
+  .brand:focus-visible .brand__ball { transform: rotate(360deg); }
+  .brand:hover .brand__bolt,
+  .brand:focus-visible .brand__bolt { transform: translate(1px, -2px) scale(1.12); }
+  .brand:hover .brand__main,
+  .brand:focus-visible .brand__main { animation: brand-shine 1.1s ease forwards; }
+  .brand:active .brand__emblem { transform: scale(.92); }
+  .brand__emblem { transition: transform .15s; }
+
+  /* --- cabeçalho --- */
+  .site-header { transition: box-shadow .25s; }
+  .nav-links > a::after,
+  .nav-menu__trigger::after { transition: transform .25s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
+  .nav-menu__chevron { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+  .nav-menu__panel {
+    transition: opacity .18s ease, transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .22s;
+  }
+  .nav-menu[data-open] .nav-menu__panel { transition: opacity .18s ease, transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+  .nav-menu[data-open] .nav-menu__item { animation: menu-item-in .28s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .nav-menu[data-open] .nav-menu__item:nth-child(2) { animation-delay: .03s; }
+  .nav-menu[data-open] .nav-menu__item:nth-child(3) { animation-delay: .06s; }
+  .nav-menu[data-open] .nav-menu__item:nth-child(4) { animation-delay: .09s; }
+  .nav-menu[data-open] .nav-menu__item:nth-child(5) { animation-delay: .12s; }
+  .nav-menu__item { transition: background .15s; }
+  .nav-menu__icon { transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
+  .nav-menu__item:hover .nav-menu__icon { transform: rotate(-8deg) scale(1.08); }
+  .live-dot { animation: live-pulse 1.6s ease-out infinite; }
+  .nav-coins { transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
+  .nav-coins:hover { transform: translateY(-2px); }
+  .nav-coins:hover .nav-coins__icon { animation: coin-flip .6s ease; }
+  .theme-toggle svg { transition: transform .4s cubic-bezier(.34, 1.56, .64, 1); }
+  .theme-toggle:hover svg { transform: rotate(-25deg) scale(1.1); }
+  .sound-toggle,
+  .theme-toggle { transition: background .15s, transform .15s; }
+  .sound-toggle:active,
+  .theme-toggle:active { transform: scale(.9); }
+
+  /* --- entrada da página (cada bloco do conteúdo sobe e aparece, um depois do outro) --- */
+  .site-main > * { animation: page-in .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .site-main > :nth-child(2) { animation-delay: .05s; }
+  .site-main > :nth-child(3) { animation-delay: .1s; }
+  .site-main > :nth-child(4) { animation-delay: .15s; }
+  .site-main > :nth-child(n+5) { animation-delay: .2s; }
+  /* ⚠ batalha fica parada (ver aviso no topo). A evolução também: o .evolution-moment é
+     position: fixed, e um pai com transform faria ele se posicionar errado durante a animação.
+     Pelo mesmo motivo as animações usam "backwards" (não "both"): ao terminar, o transform some. */
+  .site-main:has(.battle-arena) > *,
+  .site-main:has(.evolution-moment) > * { animation: none; }
+
+  /* cards das grades aparecem em cascata (só os primeiros, o resto já vem junto) */
+  .collection-grid > *,
+  .team-candidates__grid > *,
+  .battle-hub__modes > *,
+  .team-list > * { animation: card-in .4s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .collection-grid > :nth-child(2), .team-candidates__grid > :nth-child(2), .battle-hub__modes > :nth-child(2), .team-list > :nth-child(2) { animation-delay: .04s; }
+  .collection-grid > :nth-child(3), .team-candidates__grid > :nth-child(3), .battle-hub__modes > :nth-child(3), .team-list > :nth-child(3) { animation-delay: .08s; }
+  .collection-grid > :nth-child(4), .team-candidates__grid > :nth-child(4), .team-list > :nth-child(4) { animation-delay: .12s; }
+  .collection-grid > :nth-child(5), .team-candidates__grid > :nth-child(5), .team-list > :nth-child(5) { animation-delay: .16s; }
+  .collection-grid > :nth-child(6), .team-candidates__grid > :nth-child(6), .team-list > :nth-child(6) { animation-delay: .2s; }
+  .collection-grid > :nth-child(n+7), .team-candidates__grid > :nth-child(n+7), .team-list > :nth-child(n+7) { animation-delay: .24s; }
+
+  /* mensagens do Django entram deslizando */
+  .message-list li { animation: toast-in .4s cubic-bezier(.2, .8, .2, 1) backwards; }
+
+  /* --- botões: brilho que passa no hover --- */
+  .pixel-btn { position: relative; overflow: hidden; }
+  .pixel-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 35%) 50%, transparent 70%);
+    transform: translateX(-120%);
+    pointer-events: none;
+  }
+  .pixel-btn:hover:not(:disabled)::after { transform: translateX(120%); transition: transform .6s ease; }
+
+  /* --- cards clicáveis: sobem um pouco no hover --- */
+  .shop-card:hover,
+  .team-candidate:hover,
+  .battle-mode:hover,
+  .starter-card:hover { transform: translateY(-4px); }
+  .team-candidate img,
+  .shop-card__icon,
+  .battle-mode__icon,
+  .team-slot__sprite img { transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+  .team-candidate:hover img,
+  .team-slot:hover .team-slot__sprite img { transform: translateY(-4px) scale(1.06); }
+  .shop-card:hover .shop-card__icon { transform: rotate(-12deg) scale(1.08); }
+  .battle-mode:hover .battle-mode__icon { transform: rotate(-8deg) scale(1.1); }
+  .poke-card:hover img { animation: sprite-hop .5s ease; }
+  .team-btn { transition: background .15s, color .15s, transform .12s; }
+  .team-btn:active:not(:disabled) { transform: scale(.88); }
+  .team-slot { transition: transform .2s, box-shadow .2s; }
+  .team-slot:not(.team-slot--empty):hover { transform: translateX(4px); }
+  .battle-hub__resume { transition: transform .2s, box-shadow .2s; }
+  .battle-hub__resume:hover { transform: translateY(-2px); }
+  .battle-hub__resume-cta span { display: inline-block; transition: transform .2s; }
+  .battle-hub__resume:hover .battle-hub__resume-cta span { transform: translateX(4px); }
+}
+
+@keyframes brand-ring { to { transform: rotate(360deg); } }
+@keyframes brand-shine { from { background-position: 120% 0; } to { background-position: -20% 0; } }
+@keyframes menu-item-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 2px rgb(255 255 255 / 85%), 0 0 0 2px rgb(79 154 82 / 60%); }
+  70% { box-shadow: 0 0 0 2px rgb(255 255 255 / 85%), 0 0 0 9px rgb(79 154 82 / 0%); }
+  100% { box-shadow: 0 0 0 2px rgb(255 255 255 / 85%), 0 0 0 9px rgb(79 154 82 / 0%); }
+}
+@keyframes coin-flip { 50% { transform: scaleX(-1); } }
+@keyframes page-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes card-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+@keyframes toast-in { from { opacity: 0; transform: translateX(-14px); } }
+@keyframes sprite-hop { 0%, 100% { transform: translateY(-5px); } 40% { transform: translateY(-14px); } 60% { transform: translateY(-3px); } }

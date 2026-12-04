@@ -1,15 +1,63 @@
 {% extends 'base.html' %}
-{% block titulo %}Equipe • Pokemon Battle{% endblock %}
+{% block titulo %}Equipe e batalha • Pokemon Battle{% endblock %}
 {% block conteudo %}
+{% comment %}
+  Página "Equipe e batalha": antes eram duas entradas no menu (Equipe e Batalha) para quase a
+  mesma tela (/batalha/ só redirecionava para cá com um aviso). Agora esta página é o ponto de
+  partida de toda batalha: painel com os três modos (selvagem, auto-batalha, PvP) + a equipe.
+  ⚠ active_battle_id vem de battles/context_processors.py (batalha em andamento ou None).
+  ⚠ Testes procuram textos daqui: 'AUTO-SELECIONAR EQUIPE', 'ADICIONAR', 'DESMAIADO', 'x / 6',
+    'ativa: mais N encontros' (pokedex/test_team.py, battles/test_auto.py, shop/test_lures.py).
+{% endcomment %}
 <section class="page-heading">
   <div>
     <span class="eyebrow">ORDEM DE BATALHA</span>
-    <h1 class="page-title">Sua equipe</h1>
+    <h1 class="page-title">Equipe e batalha</h1>
     <p class="page-subtitle">O primeiro entra na batalha. Se ele desmaiar, entra o próximo da lista.</p>
   </div>
   <span class="count-chip">{{ equipe|length }} / {{ team_size }}</span>
 </section>
 
+<section class="battle-hub" aria-labelledby="battle-hub-title">
+  <h2 class="visually-hidden" id="battle-hub-title">Escolha como batalhar</h2>
+  {% if active_battle_id %}
+  <a class="battle-hub__resume" href="{% url 'battle_detail' active_battle_id %}">
+    <span class="live-dot" aria-hidden="true"></span>
+    <span class="battle-hub__resume-text">Você tem uma batalha em andamento</span>
+    <span class="battle-hub__resume-cta">CONTINUAR <span aria-hidden="true">→</span></span>
+  </a>
+  {% endif %}
+  <div class="battle-hub__modes">
+    <article class="pixel-panel battle-mode battle-mode--wild">
+      <span class="battle-mode__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 21c2-5 3.5-8 5-10 .3 3 1 5 2 7 .6-4 1.8-8 4-12 .4 4 1.2 7 2.5 9 .7-2 1.7-3.4 3.5-4.5-.8 3.6-1.2 7-1 10.5H3z"/></svg></span>
+      <h3 class="battle-mode__title">Selvagem</h3>
+      <p class="battle-mode__text">Encontre um pokémon selvagem. Enfraqueça e jogue pokébolas para capturar.</p>
+      {% if pode_batalhar %}
+      <form method="post" action="{% url 'start_wild_battle' %}">{% csrf_token %}
+        <button class="pixel-btn" type="submit">BATALHAR CONTRA SELVAGEM</button>
+      </form>
+      {% endif %}
+    </article>
+    <article class="pixel-panel battle-mode battle-mode--auto">
+      <span class="battle-mode__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg></span>
+      <h3 class="battle-mode__title">Auto-batalha</h3>
+      <p class="battle-mode__text">Vários encontros seguidos, com regras de parar ou capturar por raridade.</p>
+      {% if pode_batalhar %}<a class="pixel-btn pixel-btn--secondary" href="{% url 'auto_battle' %}">AUTO-BATALHA</a>{% endif %}
+    </article>
+    <article class="pixel-panel battle-mode battle-mode--pvp">
+      <span class="battle-mode__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 3h4l9 9-2 2-9-9V3zm16 0v4l-5 5-2-2 5-5 2-2zM3 18l3-3 3 3-3 3-3-3zm12 0 3-3 3 3-3 3-3-3zM8.5 14.5l1 1-3 3-1-1 3-3zm7 0 3 3-1 1-3-3 1-1z"/></svg></span>
+      <h3 class="battle-mode__title">PvP{% if pvp_invites %} <span class="nav-badge" title="Desafios esperando sua resposta">{{ pvp_invites }}</span>{% endif %}</h3>
+      <p class="battle-mode__text">Desafie outro treinador pelo nome. Aposta de moedas opcional.</p>
+      <a class="pixel-btn pixel-btn--blue" href="{% url 'pvp_lobby' %}">ABRIR PVP</a>
+    </article>
+  </div>
+  {% if not pode_batalhar %}
+  <p class="team-hint">{% if equipe %}Toda a equipe está desmaiada: cure-a no <a href="{% url 'pokemon_center' %}">Centro Pokémon</a>.{% else %}Coloque pelo menos um pokémon na equipe para batalhar.{% endif %}</p>
+  {% endif %}
+  <p class="team-hint team-lure">{% if active_lure %}<span class="nav-lure__icon nav-lure--{{ active_lure.item.rarity }}" aria-hidden="true"></span> {{ active_lure.item.name }} ativa: mais {{ active_lure.uses_left }} encontros com selvagens mais raros.{% else %}Nenhuma pokelure ativa.{% endif %} <a href="{% url 'shop' %}#shop-pokelure">{% if active_lure %}Trocar{% else %}Ativar uma{% endif %}</a></p>
+</section>
+
+<h2 class="team-candidates__title team-section-title">Sua equipe</h2>
 <ol class="team-list" aria-label="Equipe na ordem de entrada">
   {% for pokemon in equipe %}
   <li class="pixel-panel team-slot{% if pokemon.desmaiado %} is-fainted{% endif %}">
@@ -43,22 +91,11 @@
 </ol>
 
 <div class="team-actions">
-  {% if pode_batalhar %}
-  <form method="post" action="{% url 'start_wild_battle' %}">{% csrf_token %}
-    <button class="pixel-btn" type="submit">BATALHAR CONTRA SELVAGEM</button>
-  </form>
-  <a class="pixel-btn pixel-btn--secondary" href="{% url 'auto_battle' %}">AUTO-BATALHA</a>
-  {% elif equipe %}
-  <p class="team-hint">Toda a equipe está desmaiada.</p>
-  {% else %}
-  <p class="team-hint">Coloque pelo menos um pokémon na equipe para batalhar.</p>
-  {% endif %}
   <a class="pixel-btn pixel-btn--blue" href="{% url 'pokemon_center' %}">CENTRO POKÉMON</a>
   <form method="post" action="{% url 'team_auto_select' %}">{% csrf_token %}
     <button class="pixel-btn pixel-btn--blue" type="submit" title="Os 6 pokémon não desmaiados com a maior soma de status, do mais forte para o mais fraco">AUTO-SELECIONAR EQUIPE</button>
   </form>
 </div>
-<p class="team-hint team-lure">{% if active_lure %}<span class="nav-lure__icon nav-lure--{{ active_lure.item.rarity }}" aria-hidden="true"></span> {{ active_lure.item.name }} ativa: mais {{ active_lure.uses_left }} encontros com selvagens mais raros.{% else %}Nenhuma pokelure ativa.{% endif %} <a href="{% url 'shop' %}#shop-pokelure">{% if active_lure %}Trocar{% else %}Ativar uma{% endif %}</a></p>
 <p class="team-hint">Pokémon desmaiado não batalha: volta sozinho em {{ free_heal_minutes }} minutos ou é curado na hora no Centro Pokémon.</p>
 
 <section class="team-candidates" aria-labelledby="team-candidates-title">
