@@ -1,5 +1,13 @@
 {% extends 'base.html' %}
-{% block titulo %}Loja • Pokemon Battle{% endblock %}
+{% load shop_art %}
+{% comment %}
+  Loja · visual "Vitrine do mercado" (CSS em static/css/shop.css).
+  Ícones: {% item_icon kind raridade %} gera o SVG em pixel art (shop/templatetags/shop_art.py).
+  ⚠ Só visual: a compra (shop_buy) e a ativação de pokelure (activate_lure) continuam iguais,
+    com as regras e travas no servidor (shop/economy.py e shop/lures.py).
+  ⚠ Os ids #shop-pokebola / #shop-pokelure são usados em links (cabeçalho, equipe, redirect da view).
+{% endcomment %}
+{% block titulo %}Loja • Poke Wars{% endblock %}
 {% block conteudo %}
 <section class="page-heading shop-heading">
   <div>
@@ -14,16 +22,21 @@
 </section>
 
 {% for section in sections %}
-<section class="shop-section" aria-labelledby="shop-{{ section.kind }}">
-  <h2 class="shop-section__title" id="shop-{{ section.kind }}">{{ section.label }}</h2>
-  <p class="shop-section__hint">
-    {% if section.kind == 'pokebola' %}Usadas para capturar pokémon selvagens nas batalhas.
-    {% else %}Funcionam como incenso: atraem selvagens de espécie e IVs mais raros. Cada encontro selvagem gasta 1 uso. Só uma ativa por vez.{% endif %}
-  </p>
+<section class="shop-section" id="shop-{{ section.kind }}" aria-labelledby="shop-{{ section.kind }}-title">
+  <header class="shop-section__head">
+    {% item_icon section.kind 'raro' %}
+    <div>
+      <h2 class="shop-section__title" id="shop-{{ section.kind }}-title">{{ section.label }}</h2>
+      <p class="shop-section__hint">
+        {% if section.kind == 'pokebola' %}Usadas para capturar pokémon selvagens nas batalhas.
+        {% else %}Funcionam como incenso: atraem selvagens de espécie e IVs mais raros. Cada encontro selvagem gasta 1 uso. Só uma ativa por vez.{% endif %}
+      </p>
+    </div>
+  </header>
   {% if section.kind == 'pokelure' %}
   <div class="pixel-panel lure-status{% if lure %} lure-status--{{ lure.item.rarity }}{% endif %}" role="status">
     {% if lure %}
-      <div class="shop-card__icon shop-icon--pokelure shop-icon--{{ lure.item.rarity }}" aria-hidden="true"></div>
+      {% item_icon 'pokelure' lure.item.rarity %}
       <div>
         <span class="shop-wallet__label">POKELURE ATIVA</span>
         <strong class="lure-status__name">{{ lure.item.name }}</strong>
@@ -46,11 +59,17 @@
   <div class="shop-grid">
     {% for item in section.items %}
     <article class="pixel-panel shop-card shop-card--{{ item.rarity }}">
-      <div class="shop-card__icon shop-icon--{{ item.kind }} shop-icon--{{ item.rarity }}" aria-hidden="true"></div>
-      <h3 class="shop-card__name">{{ item.name }}</h3>
-      <span class="rarity rarity--{{ item.rarity }}">{{ item.get_rarity_display }}</span>
-      <p class="shop-card__effect">{{ item.effect_label }}</p>
-      <p class="shop-card__owned">Na mochila: <strong>{{ item.owned }}</strong></p>
+      {# prateleira: ícone + etiqueta de preço #}
+      <div class="shop-card__art">
+        {% item_icon item.kind item.rarity %}
+        <span class="shop-card__tag"><span class="shop-coin shop-coin--small" aria-hidden="true"></span><span class="visually-hidden">Preço: </span>{{ item.price }}</span>
+      </div>
+      <div class="shop-card__body">
+        <h3 class="shop-card__name">{{ item.name }}</h3>
+        <span class="rarity rarity--{{ item.rarity }}">{{ item.get_rarity_display }}</span>
+        <p class="shop-card__effect">{{ item.effect_label }}</p>
+        <p class="shop-card__owned">Na mochila: <strong>{{ item.owned }}</strong></p>
+      </div>
       <form class="shop-card__form" method="post" action="{% url 'shop_buy' item.pk %}">
         {% csrf_token %}
         <label class="shop-card__qty">
@@ -58,9 +77,8 @@
           <input type="number" name="quantidade" value="1" min="1" max="{{ max_quantity }}" inputmode="numeric" required>
         </label>
         <button class="pixel-btn{% if not item.affordable %} pixel-btn--secondary{% endif %}" type="submit"
-                {% if not item.affordable %}title="Moedas insuficientes"{% endif %}>
-          <span class="shop-coin shop-coin--small" aria-hidden="true"></span>{{ item.price }}
-        </button>
+                aria-label="Comprar {{ item.name }} por {{ item.price }} moedas cada"
+                {% if not item.affordable %}title="Moedas insuficientes"{% endif %}>COMPRAR</button>
       </form>
       {% if item.kind == 'pokelure' and item.owned %}
       <form class="shop-card__activate" method="post" action="{% url 'activate_lure' item.pk %}">

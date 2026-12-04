@@ -35,7 +35,13 @@
 .capture-cost { font-size: 21px; margin: 0 0 14px; }
 .capture-cost strong { color: var(--gold-text); }
 
-/* ---------- página da loja ---------- */
+/* ======================================================================
+   Página da loja · visual "Vitrine do mercado" (escolhido em 2026-12-04)
+   Cada item fica numa prateleira de madeira (.shop-card__art), com brilho na cor
+   da raridade (--rc) e etiqueta de preço pendurada (.shop-card__tag).
+   Os ícones são SVG em pixel art: shop/templatetags/shop_art.py ({% item_icon %}).
+   ====================================================================== */
+
 .shop-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; flex-wrap: wrap; }
 .shop-wallet { display: flex; align-items: center; gap: 14px; padding: 14px 20px; }
 .shop-wallet .shop-coin { width: 36px; height: 36px; }
@@ -43,27 +49,100 @@
 .shop-wallet__value { display: block; font-family: var(--font-pixel); font-size: 20px; line-height: 1.2; color: var(--gold-text); }
 
 .shop-section { margin-top: 40px; }
-.shop-section__title { font-family: var(--font-pixel); font-size: 15px; margin: 0 0 8px; }
-.shop-section__hint { font-size: 21px; color: var(--ink-soft); margin: 0 0 20px; }
+/* ⚠ scroll-margin: o cabeçalho é fixo (motion.css); sem isso o link #shop-pokelure esconde o título atrás dele */
+.shop-section { scroll-margin-top: 90px; }
+.shop-section__head { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; }
+.shop-section__head .item-icon { width: 48px; height: 48px; flex: none; }
+.shop-section__title { font-family: var(--font-pixel); font-size: 15px; margin: 0 0 4px; }
+.shop-section__hint { font-size: 21px; color: var(--ink-soft); margin: 0; }
 
+/* 6 itens por linha na tela larga (1 raridade cada); vai caindo para 3, 2 e 1 */
 .shop-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr));
+  gap: 26px 20px;
 }
-.shop-card {
-  display: flex;
-  flex-direction: column;
+
+/* --rc = cor da raridade (brilho atrás do item e borda das raras). Mesmas cores das cartas (poke-cards.css). */
+.shop-card { --rc: #9aa39a; position: relative; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 0 0 16px; text-align: center; }
+.shop-card--incomum { --rc: #5fae7a; }
+.shop-card--raro { --rc: #3f8fc0; }
+.shop-card--epico { --rc: #9b6cd0; }
+.shop-card--lendario { --rc: #e0a530; }
+.shop-card--mitico { --rc: #e86bb4; }
+.shop-card--epico,
+.shop-card--lendario { border-color: var(--rc); }
+.shop-card--mitico { border-image: linear-gradient(135deg, #ff5f6d, #ffc371, #47e891, #4bc0ff, #c86bff) 1; }
+
+/* prateleira: brilho da raridade + listras de fundo + tábua de madeira embaixo */
+.shop-card__art {
+  width: 100%;
+  height: 132px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background:
+    radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--rc) 45%, transparent) 0 34%, transparent 35%),
+    repeating-linear-gradient(90deg, transparent 0 22px, rgb(0 0 0 / 4%) 22px 24px),
+    var(--paper-deep);
+  border-bottom: 10px solid #9a6a3c;
+  box-shadow: inset 0 -4px 0 #c08a52;
+}
+.shop-card__art::after {   /* sombra do item na tábua */
+  content: '';
+  position: absolute;
+  bottom: 10px;
+  width: 56px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 18%);
+}
+.shop-card__art .item-icon {
+  width: 80px;
+  height: 80px;
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--rc) 55%, transparent));
+}
+
+/* etiqueta de preço pendurada (o furinho é o ::before). Cor fixa: é um papel, igual no claro e no escuro. */
+.shop-card__tag {
+  position: absolute;
+  top: 10px;
+  right: -8px;
+  z-index: 2;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 18px 14px;
-  text-align: center;
+  gap: 6px;
+  padding: 6px 10px 6px 16px;
+  background: #fff3c4;
+  color: #5c4000;
+  border: 3px solid var(--line);
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  white-space: nowrap;
+  transform: rotate(5deg);
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%);
 }
-.shop-card__name { font-family: var(--font-pixel); font-size: 10px; line-height: 1.7; margin: 4px 0 0; }
+.shop-card__tag::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -2px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.shop-card__body { width: 100%; padding: 14px 14px 12px; display: grid; justify-items: center; gap: 6px; }
+.shop-card__name { font-family: var(--font-pixel); font-size: 10px; line-height: 1.7; margin: 0; }
 .shop-card__effect, .shop-card__owned { font-size: 20px; margin: 0; }
 .shop-card__owned strong { color: var(--gold-text); }
-.shop-card__form { display: flex; gap: 8px; width: 100%; margin-top: auto; align-items: stretch; }
-.shop-card__qty { display: flex; flex-direction: column; font-size: 16px; width: 64px; flex: none; text-align: left; }
+
+.shop-card__form { display: flex; gap: 8px; width: 100%; padding: 0 14px; margin-top: auto; align-items: stretch; }
+.shop-card__qty { display: flex; flex-direction: column; font-size: 16px; width: 52px; flex: none; text-align: left; }
 .shop-card__qty input {
   width: 100%;
   min-height: 40px;
@@ -74,56 +153,18 @@
   font-size: 20px;
   padding: 0 6px;
 }
-.shop-card__form .pixel-btn { flex: 1; min-height: 48px; padding: 8px 10px; gap: 8px; width: auto; }
-.shop-card--mitico { border-image: linear-gradient(135deg, #ff5f6d, #ffc371, #47e891, #4bc0ff, #c86bff) 1; }
+.shop-card__form .pixel-btn { flex: 1; min-height: 48px; padding: 8px 6px; gap: 8px; width: auto; }
 
-/* ---------- ícones dos itens ---------- */
-.shop-card__icon { width: 64px; height: 64px; position: relative; }
-.shop-icon--pokebola {
-  border-radius: 50%;
-  border: 4px solid var(--on-accent, #141a29);
-  background: linear-gradient(var(--ball-top, var(--red)) 0 44%, var(--on-accent, #141a29) 44% 56%, #f2f2e8 56%);
+/* ---------- ícones dos itens (SVG do shop_art.py) ---------- */
+/* ⚠ Tamanho padrão 64px: quem usa em outro lugar define o próprio (ex.: .battle-ball .item-icon abaixo). */
+.item-icon { display: block; width: 64px; height: 64px; flex: none; }
+.battle-ball .item-icon { width: 34px; height: 34px; grid-row: 1 / span 2; }
+@media (prefers-reduced-motion: no-preference) {
+  .item-icon__smoke { animation: item-smoke 2.4s ease-in-out infinite; }
+  .item-icon__sparkle { animation: item-sparkle 1.6s steps(2) infinite; }
 }
-.shop-icon--pokebola::after {
-  content: '';
-  position: absolute;
-  inset: 50% auto auto 50%;
-  width: 16px;
-  height: 16px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: #f2f2e8;
-  border: 4px solid var(--on-accent, #141a29);
-}
-.shop-icon--pokelure {
-  width: 40px;
-  border: 4px solid var(--on-accent, #141a29);
-  border-radius: 10px 10px 6px 6px;
-  background: linear-gradient(#f2f2e8 0 22%, var(--ball-top, var(--red)) 22%);
-}
-.shop-icon--pokelure::after {   /* "fumaça" do incenso */
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -18px;
-  width: 14px;
-  height: 14px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: var(--ball-top, var(--red));
-  opacity: .55;
-  box-shadow: -8px -8px 0 -2px var(--ball-top, var(--red));
-}
-.shop-icon--comum { --ball-top: #db5149; }
-.shop-icon--incomum { --ball-top: #4f8fdc; }
-.shop-icon--raro { --ball-top: #f2c230; }
-.shop-icon--epico { --ball-top: #9a5fd6; }
-.shop-icon--lendario { --ball-top: #f08a24; }
-.shop-icon--mitico { --ball-top: #e84fb0; }
-.shop-icon--mitico.shop-icon--pokebola {
-  background: linear-gradient(90deg, #ff5f6d, #ffc371, #47e891, #4bc0ff, #c86bff) top / 100% 44% no-repeat,
-              linear-gradient(transparent 0 44%, var(--on-accent, #141a29) 44% 56%, #f2f2e8 56%);
-}
+@keyframes item-smoke { 0%, 100% { transform: translateY(0); opacity: .9; } 50% { transform: translateY(-1px); opacity: .4; } }
+@keyframes item-sparkle { 50% { opacity: 0; } }
 
 /* ---------- pokelure ativa (fase 5) ---------- */
 .nav-lure {
@@ -135,16 +176,7 @@
   white-space: nowrap;
 }
 .nav-lure:hover { text-decoration: underline; }
-.nav-lure__icon {   /* frasquinho de incenso pequeno */
-  display: inline-block;
-  width: 12px;
-  height: 18px;
-  flex: none;
-  border: 2px solid var(--line);
-  border-radius: 4px 4px 3px 3px;
-  background: linear-gradient(#f2f2e8 0 25%, var(--ball-top, var(--red)) 25%);
-  vertical-align: middle;
-}
+.nav-lure__icon.item-icon { width: 20px; height: 20px; display: inline-block; vertical-align: middle; }   /* frasquinho do shop_art.py */
 .nav-lure--comum { --ball-top: #db5149; }
 .nav-lure--incomum { --ball-top: #4f8fdc; }
 .nav-lure--raro { --ball-top: #f2c230; }
@@ -154,13 +186,12 @@
 @media (max-width: 520px) { .nav-lure { font-size: 18px; } }
 
 .lure-status { display: flex; align-items: center; gap: 20px; padding: 16px 20px; margin: 0 0 24px; }
-.lure-status .shop-card__icon { flex: none; }
 .lure-status__name { display: block; font-family: var(--font-pixel); font-size: 12px; line-height: 1.7; }
 .lure-status__uses { font-size: 21px; margin: 4px 0 8px; }
 .lure-status__uses strong { color: var(--gold-text); }
 .lure-status__bar { display: block; width: min(100%, 320px); height: 12px; border: 3px solid var(--line); background: var(--paper-deep); }
 .lure-status__bar span { display: block; height: 100%; background: var(--yellow); }
-.shop-card__activate { width: 100%; }
+.shop-card__activate { width: 100%; padding: 8px 14px 0; }
 .shop-card__activate .pixel-btn { width: 100%; min-height: 44px; padding: 8px 10px; }
 .shop-card__activate .pixel-btn:disabled { cursor: not-allowed; }
 

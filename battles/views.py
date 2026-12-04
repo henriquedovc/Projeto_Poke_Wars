@@ -175,6 +175,8 @@ def battle_detail(request, battle_id):
         'evolution': mine.evolution,
         'evolution_key': f'batalha-{battle.pk}',
         'evolution_name': mine.captured_pokemon.apelido if mine.captured_pokemon else '',
+        # Cutscene de 10 s do botão AUTO: só uma vez, logo depois do POST (ver battle_auto_view)
+        'auto_cutscene': _pop_auto_cutscene(request, 'battle', battle.pk),
     }
     if is_pvp:
         context.update(_pvp_context(battle, perfil, my_side, all_participants, mine, my_combatant,
@@ -548,7 +550,32 @@ def auto_battle_start(request):
         if active:
             return redirect('battle_detail', battle_id=active.pk)
         return redirect('auto_battle')
+    # A página de resumo mostra a cutscene (10 s por encontro) só desta vez.
+    _queue_auto_cutscene(request, 'run', run.pk, run.results)
     return redirect('auto_battle_summary', run_id=run.pk)
+
+
+# ---------- cutscene da auto-batalha (static/js/auto-cutscene.js) ----------
+# ⚠ A cutscene é só visual: o resultado já foi decidido e salvo no servidor ANTES dela.
+#   O navegador recebe só outcome/rótulo de cada encontro (nada que mude o jogo).
+# A marca fica na sessão e sai no primeiro GET da página certa: recarregar ou voltar
+# pelo histórico NÃO toca a cutscene de novo.
+AUTO_CUTSCENE_KEY = 'auto_cutscene'
+
+
+def _queue_auto_cutscene(request, kind, pk, results):
+    scenes = [{'outcome': result['outcome'], 'label': result['outcome_label']}
+              for result in results if result.get('outcome') != 'stopped']   # 'stopped' não lutou
+    if scenes:
+        request.session[AUTO_CUTSCENE_KEY] = {'kind': kind, 'pk': pk, 'scenes': scenes}
+
+
+def _pop_auto_cutscene(request, kind, pk):
+    queued = request.session.get(AUTO_CUTSCENE_KEY)
+    if not queued or queued.get('kind') != kind or queued.get('pk') != pk:
+        return []
+    del request.session[AUTO_CUTSCENE_KEY]
+    return queued['scenes']
 
 
 @login_required
@@ -560,6 +587,7 @@ def auto_battle_summary(request, run_id):
         'totals': run.totals,
         'stopped': stopped,
         'stopped_result': run.results[-1] if stopped and run.results else None,
+        'auto_cutscene': _pop_auto_cutscene(request, 'run', run.pk),
     })
 
 
@@ -583,4 +611,5 @@ def battle_auto_view(request, battle_id):
     for note in result['notes']:
         text += f' {note}'
     messages.info(request, text)
+    _queue_auto_cutscene(request, 'battle', battle.pk, [result])
     return redirect('battle_detail', battle_id=battle.pk)

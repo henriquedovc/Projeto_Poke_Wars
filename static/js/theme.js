@@ -20,6 +20,9 @@
     toggle.setAttribute('aria-pressed', String(dark));
     toggle.setAttribute('aria-label', label);
     toggle.title = label;
+    // Logado, o botão está no menu de perfil e tem um texto visível (base.html, [data-theme-label])
+    const text = toggle.querySelector('[data-theme-label]');
+    if (text) text.textContent = dark ? 'Mudar para o claro' : 'Mudar para o escuro';
   }
 
   function applyTheme(theme) {

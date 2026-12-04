@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
-{% block titulo %}Equipe e batalha • Pokemon Battle{% endblock %}
+{% load shop_art %}
+{% block titulo %}Equipe e batalha • Poke Wars{% endblock %}
 {% block conteudo %}
 {% comment %}
   Página "Equipe e batalha": antes eram duas entradas no menu (Equipe e Batalha) para quase a
@@ -54,7 +55,7 @@
   {% if not pode_batalhar %}
   <p class="team-hint">{% if equipe %}Toda a equipe está desmaiada: cure-a no <a href="{% url 'pokemon_center' %}">Centro Pokémon</a>.{% else %}Coloque pelo menos um pokémon na equipe para batalhar.{% endif %}</p>
   {% endif %}
-  <p class="team-hint team-lure">{% if active_lure %}<span class="nav-lure__icon nav-lure--{{ active_lure.item.rarity }}" aria-hidden="true"></span> {{ active_lure.item.name }} ativa: mais {{ active_lure.uses_left }} encontros com selvagens mais raros.{% else %}Nenhuma pokelure ativa.{% endif %} <a href="{% url 'shop' %}#shop-pokelure">{% if active_lure %}Trocar{% else %}Ativar uma{% endif %}</a></p>
+  <p class="team-hint team-lure">{% if active_lure %}{% item_icon 'pokelure' active_lure.item.rarity 'nav-lure__icon' %} {{ active_lure.item.name }} ativa: mais {{ active_lure.uses_left }} encontros com selvagens mais raros.{% else %}Nenhuma pokelure ativa.{% endif %} <a href="{% url 'shop' %}#shop-pokelure">{% if active_lure %}Trocar{% else %}Ativar uma{% endif %}</a></p>
 </section>
 
 <h2 class="team-candidates__title team-section-title">Sua equipe</h2>

@@ -1,0 +1,9 @@
+{% comment %}
+  Cutscene da auto-batalha: 10 s por encontro, genérica (não mostra os pokémon de verdade).
+  Incluído em auto_summary.html e battle_detail.html. A view manda `auto_cutscene` só uma vez,
+  logo depois do POST (battles/views.py: _queue_auto_cutscene / _pop_auto_cutscene).
+  Quem monta e anima tudo é static/js/auto-cutscene.js (lê o JSON abaixo); o CSS é
+  static/css/auto-cutscene.css.
+  ⚠ Só visual: o resultado já está salvo no servidor. Não coloque aqui nada que decida o jogo.
+{% endcomment %}
+{% if auto_cutscene %}{{ auto_cutscene|json_script:"auto-cutscene-data" }}{% endif %}

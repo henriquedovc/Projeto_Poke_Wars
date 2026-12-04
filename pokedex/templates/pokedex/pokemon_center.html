@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block titulo %}Centro Pokémon • Pokemon Battle{% endblock %}
+{% block titulo %}Centro Pokémon • Poke Wars{% endblock %}
 {% block conteudo %}
 <section class="page-heading">
   <div>
@@ -10,8 +10,11 @@
   <span class="count-chip">{{ desmaiados|length }} DESMAIADO{{ desmaiados|length|pluralize:"S" }}</span>
 </section>
 
+{# Cena do Centro + animação da cura (pokedex/_heal_center_scene.html) #}
+{% include 'pokedex/_heal_center_scene.html' %}
+
 {% if desmaiados %}
-<ul class="center-list" aria-label="Pokémon desmaiados">
+<ul class="center-list" data-heal-lock aria-label="Pokémon desmaiados">
   {% for pokemon in desmaiados %}
   <li class="pixel-panel team-slot is-fainted">
     <div class="team-slot__sprite">{% if pokemon.especie.sprite %}<img src="{{ pokemon.especie.sprite }}" alt="" loading="lazy">{% endif %}</div>
@@ -20,15 +23,18 @@
       <span class="team-slot__meta">NV. {{ pokemon.nivel }}{% if pokemon.posicao_equipe %} · equipe #{{ pokemon.posicao_equipe }}{% endif %}</span>
       <span class="team-state team-state--fainted">Cura grátis em {{ pokemon.minutos_para_cura }} min</span>
     </div>
-    <form method="post" action="{% url 'pokemon_center_heal' %}" class="center-heal">{% csrf_token %}
-      <button class="pixel-btn" type="submit" name="pokemon" value="{{ pokemon.pk }}"{% if moedas < pokemon.custo_cura %} disabled title="Moedas insuficientes"{% endif %}>CURAR AGORA<span class="center-cost"><span class="shop-coin shop-coin--small" aria-hidden="true"></span>{{ pokemon.custo_cura }}</span></button>
+    {% comment %}⚠ data-heal-form: o heal-center.js barra o 2º clique e desliga os botões. O id vai num
+         input hidden (não no botão) para continuar no POST mesmo com o botão já desligado.{% endcomment %}
+    <form method="post" action="{% url 'pokemon_center_heal' %}" class="center-heal" data-heal-form>{% csrf_token %}
+      <input type="hidden" name="pokemon" value="{{ pokemon.pk }}">
+      <button class="pixel-btn" type="submit"{% if moedas < pokemon.custo_cura %} disabled title="Moedas insuficientes"{% endif %}>CURAR AGORA<span class="center-cost"><span class="shop-coin shop-coin--small" aria-hidden="true"></span>{{ pokemon.custo_cura }}</span></button>
     </form>
   </li>
   {% endfor %}
 </ul>
-<div class="team-actions">
+<div class="team-actions" data-heal-lock>
   {% if desmaiados|length > 1 %}
-  <form method="post" action="{% url 'pokemon_center_heal' %}">{% csrf_token %}
+  <form method="post" action="{% url 'pokemon_center_heal' %}" data-heal-form>{% csrf_token %}
     <button class="pixel-btn" type="submit"{% if moedas < custo_total %} disabled title="Moedas insuficientes"{% endif %}>CURAR TODOS<span class="center-cost"><span class="shop-coin shop-coin--small" aria-hidden="true"></span>{{ custo_total }}</span></button>
   </form>
   {% endif %}

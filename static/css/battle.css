@@ -6,10 +6,10 @@
   gap: 18px;
   padding: 24px;
   margin-bottom: 22px;
-  background:
-    radial-gradient(ellipse 14% 7% at 86% 42%, rgb(32 49 73 / 12%) 0 98%, transparent 100%),
-    radial-gradient(ellipse 14% 7% at 14% 92%, rgb(32 49 73 / 12%) 0 98%, transparent 100%),
-    repeating-linear-gradient(0deg, var(--paper-deep) 0 12px, #dce4c8 12px 24px);
+  /* ⚠ As elipses (chão de cada Pokémon) NÃO ficam mais aqui no fundo: estão no .battle-sprite::before,
+     para acompanhar o sprite em qualquer largura de tela. Não volte a pôr radial-gradient aqui
+     (nem no theme-retro.css / theme-dark.css), senão aparecem elipses duplicadas e desalinhadas. */
+  background: repeating-linear-gradient(0deg, var(--paper-deep) 0 12px, #dce4c8 12px 24px);
 }
 
 .battle-side {
@@ -87,14 +87,54 @@
   font-size: 22px;
 }
 
+/*
+ * Chão (elipse) de cada Pokémon. A caixa .battle-sprite tem a imagem + um respiro embaixo
+ * (--platform-h / 2); a elipse é desenhada no ::before com o CENTRO exatamente na base da imagem,
+ * e a imagem fica encostada embaixo (object-position: 50% 100%). Assim os pés pisam no meio da
+ * elipse e o Pokémon fica centralizado nela, seja o GIF pequeno (scale-down), o GIF grande ou o PNG.
+ * ⚠ O ::after do .battle-sprite já é usado pela pokébola da captura (mais abaixo); por isso o chão é ::before.
+ * Cores da elipse por tema: --platform-fill / --platform-ring (theme-retro.css e theme-dark.css).
+ */
+.battle-sprite {
+  --platform-w: 200px;
+  --platform-h: 40px;
+  display: flex;
+  justify-content: center;
+  padding-bottom: calc(var(--platform-h) / 2);
+}
+
+.battle-sprite::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 0;
+  width: var(--platform-w);
+  height: var(--platform-h);
+  translate: -50% 0;
+  border-radius: 50%;
+  background: var(--platform-fill, rgb(32 49 73 / 12%));
+  box-shadow: inset 0 0 0 calc(var(--platform-h) * .14) var(--platform-ring, transparent);   /* borda mais escura */
+  pointer-events: none;
+}
+
 .battle-sprite img {
+  position: relative;   /* fica por cima da elipse */
+  z-index: 1;
+  display: block;
   width: 160px;
   height: 160px;
   object-fit: contain;
+  object-position: 50% 100%;   /* encosta o desenho na base da caixa = centro da elipse */
   image-rendering: pixelated;
   filter: drop-shadow(5px 7px 0 rgb(32 49 73 / 15%));
   transition: opacity .4s, transform .4s;
 }
+
+/* PNG (fallback sem GIF, frente e costas): o desenho de 96 px tem margem transparente embaixo dos pés;
+   desce um pouco para pisar no meio da elipse. Os GIFs do Showdown não têm margem, não precisam disso.
+   (translate é separado do transform, então não briga com o scaleX(-1) do lado do jogador.) */
+.battle-sprite img:not([src$=".gif"]) { translate: 0 10%; }
 
 .battle-sprite--back img {
   transform: scaleX(-1);
@@ -192,6 +232,7 @@
 @media (max-width: 600px) {
   .battle-arena { padding: 14px; }
   .battle-side { gap: 8px; }
+  .battle-sprite { --platform-w: 124px; --platform-h: 26px; }
   .battle-sprite img { width: 96px; height: 96px; }
   .battle-moves { grid-template-columns: 1fr; }
 }

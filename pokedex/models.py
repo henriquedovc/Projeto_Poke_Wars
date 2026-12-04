@@ -63,6 +63,12 @@ class EspeciePokemon(models.Model):
         """
         return self.gif_costas_url or self.sprite
 
+    @property
+    def total_base(self):
+        """Soma dos 6 atributos base (mostrada na carta da Pokédex)."""
+        return (self.hp_base + self.ataque_base + self.defesa_base + self.ataque_especial_base
+                + self.defesa_especial_base + self.velocidade_base)
+
     def __str__(self):
         return self.nome
 

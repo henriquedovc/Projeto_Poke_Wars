@@ -306,3 +306,37 @@ class AutoViewTests(AutoTestBase):
         self.assertRedirects(response, reverse('battle_detail', args=[battle.pk]))
         battle.refresh_from_db()
         self.assertNotEqual(battle.status, 'active')
+
+    # ---------- cutscene de 10 s (static/js/auto-cutscene.js) ----------
+    # ⚠ assertRedirects busca a página de destino e isso já consome a cutscene: aqui usamos
+    #   fetch_redirect_response=False para olhar o primeiro GET de verdade.
+
+    def test_cutscene_aparece_so_uma_vez_no_resumo(self):
+        with patch('battles.auto.roll_wild_encounter', return_value=(self.rattata, BAIXOS, None)):
+            response = self.client.post(reverse('auto_battle_start'), {'encounters': '2'})
+        run = AutoBattleRun.objects.get()
+        self.assertRedirects(response, reverse('auto_battle_summary', args=[run.pk]),
+                             fetch_redirect_response=False)
+        first = self.client.get(reverse('auto_battle_summary', args=[run.pk]))
+        self.assertEqual(len(first.context['auto_cutscene']), 2)   # um por encontro
+        self.assertContains(first, 'id="auto-cutscene-data"')
+        self.assertEqual(first.context['auto_cutscene'][0]['outcome'], 'won')
+        again = self.client.get(reverse('auto_battle_summary', args=[run.pk]))   # recarregou
+        self.assertEqual(again.context['auto_cutscene'], [])
+        self.assertNotContains(again, 'id="auto-cutscene-data"')
+
+    def test_cutscene_ignora_encontro_que_parou(self):
+        from battles.views import _queue_auto_cutscene
+        request = type('R', (), {'session': {}})()
+        _queue_auto_cutscene(request, 'run', 1, [{'outcome': 'stopped', 'outcome_label': 'Parou'}])
+        self.assertEqual(request.session, {})   # não lutou: sem cutscene
+
+    def test_cutscene_do_botao_auto(self):
+        battle = self._battle()
+        response = self.client.post(reverse('battle_auto', args=[battle.pk]))
+        self.assertRedirects(response, reverse('battle_detail', args=[battle.pk]),
+                             fetch_redirect_response=False)
+        page = self.client.get(reverse('battle_detail', args=[battle.pk]))
+        self.assertEqual(len(page.context['auto_cutscene']), 1)
+        self.assertContains(page, 'id="auto-cutscene-data"')
+        self.assertEqual(self.client.get(reverse('battle_detail', args=[battle.pk])).context['auto_cutscene'], [])

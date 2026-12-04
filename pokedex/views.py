@@ -18,7 +18,7 @@ from battles.stats import calculate_hp, calculate_stat
 from jogadores.models import PerfilJogador
 from shop.economy import GACHA_COST, ShopError, spend_coins
 from .gacha import FAIXAS_RARIDADE_IV, calcular_raridade_de_iv, calcular_raridade_geral
-from .models import EspeciePokemon, PokemonCapturado
+from .models import EspeciePokemon, Evolucao, PokemonCapturado
 from .services import capturar_pokemon
 from .evolution import evoluir, evolucoes_possiveis, proxima_evolucao
 from .starter import (STARTER_IV_RANGE, STARTER_LEVEL, StarterError, choose_starter,
@@ -235,6 +235,7 @@ def my_pokemons(request):
 		captura.media_ivs = f"{sum(ivs.values()) / len(ivs):.1f}".replace('.', ',')
 		captura.raridade_iv_geral = calcular_raridade_geral(ivs)
 		captura.raridade_iv_geral_label = rotulos_raridade[captura.raridade_iv_geral]
+		captura.carta = _dados_da_carta(captura, ivs)
 	_, limpeza = _capture_cleanup_preview(request.user, request.GET)
 	return render(request, 'pokedex/my_pokemons.html', {
 		'meus_pokemons': capturas,
@@ -250,6 +251,22 @@ def my_pokemons(request):
 		},
 		'limpeza': limpeza,
 	})
+
+
+def _dados_da_carta(captura, ivs):
+	"""
+	Números da carta colecionável em Meus Pokémon (HP, ataque, defesa e velocidade no nível
+	atual + estrelas do IV geral, de 1 a 5). Mesma conta da ficha (pokemon_detail).
+	"""
+	especie, nivel = captura.especie, captura.nivel
+	media = sum(ivs.values()) / len(ivs)
+	return {
+		'hp': calculate_hp(especie.hp_base, captura.iv_hp, nivel),
+		'ataque': calculate_stat(especie.ataque_base, captura.iv_ataque, nivel),
+		'defesa': calculate_stat(especie.defesa_base, captura.iv_defesa, nivel),
+		'velocidade': calculate_stat(especie.velocidade_base, captura.iv_velocidade, nivel),
+		'estrelas': '★' * max(1, round(media / 31 * 5)),
+	}
 
 
 @login_required
@@ -313,9 +330,17 @@ def pokemon_detail(request, captura_id):
 	for opcao in evolucoes:
 		opcao['faltam'] = max(0, opcao['nivel'] - captura.nivel)
 
+	# Aba "Golpes": os golpes equipados (os mesmos que aparecem na batalha)
+	golpes = list(captura.movimentos_atuais.order_by('nome'))
+	rotulos_categoria = {'fisico': 'Físico', 'especial': 'Especial', 'status': 'Status'}
+	for golpe in golpes:
+		golpe.categoria_label = rotulos_categoria.get(golpe.categoria, golpe.categoria.title())
+
 	return render(request, 'pokedex/pokemon_detail.html', {
 		'captura': captura,
 		'evolucoes': evolucoes,
+		'formas_anteriores': _formas_anteriores(captura.especie),
+		'golpes': golpes,
 		'pode_evoluir': proxima_evolucao(captura) is not None,
 		# Momento da evolução: aparece uma vez, logo depois de evoluir por aqui (ver evolve_pokemon)
 		'evolution': request.session.pop(_chave_evolucao(captura), None),
@@ -327,6 +352,25 @@ def pokemon_detail(request, captura_id):
 		'raridade_iv_geral': raridade_iv_geral,
 		'raridade_iv_geral_label': dict(EspeciePokemon.RARIDADE_CHOICES)[raridade_iv_geral],
 	})
+
+
+def _formas_anteriores(especie, limite=2):
+	"""
+	Formas anteriores da espécie na cadeia de evolução, da mais antiga para a mais nova
+	(Charizard -> [Charmander, Charmeleon]). Usado na aba "Evolução" da ficha.
+	Se houver mais de uma origem (raro), segue a de menor número da Pokédex.
+	"""
+	anteriores = []
+	atual = especie
+	for _ in range(limite):
+		seta = (Evolucao.objects.filter(especie_destino=atual)
+		        .select_related('especie_origem')
+		        .order_by('especie_origem__pokeapi_id').first())
+		if seta is None:
+			break
+		atual = seta.especie_origem
+		anteriores.insert(0, atual)
+	return anteriores
 
 
 def _chave_evolucao(captura):
@@ -468,7 +512,14 @@ def pokemon_center(request):
 		'free_heal_minutes': FREE_HEAL_MINUTES,
 		'heal_base_cost': HEAL_BASE_COST,
 		'heal_cost_per_level': HEAL_COST_PER_LEVEL,
+		'cura_animacao': request.session.pop(HEAL_SCENE_KEY, 0),   # só no 1º GET depois da cura
 	})
+
+
+# Animação da cura (static/js/heal-center.js): o POST guarda na sessão quantos pokémon curou
+# e o GET seguinte do Centro consome (session.pop), então recarregar não toca de novo.
+# ⚠ Só visual: a cura já foi feita e cobrada no heal_now() antes da animação.
+HEAL_SCENE_KEY = 'heal_scene'
 
 
 @login_required
@@ -487,5 +538,6 @@ def heal_view(request):
 		messages.error(request, str(error))
 	else:
 		quantos = len(pokemons)
+		request.session[HEAL_SCENE_KEY] = quantos   # pede a animação (só quando a cura deu certo)
 		messages.success(request, f'{quantos} pokémon curado(s) por {custo} moedas. Prontos para a batalha!')
 	return redirect('pokemon_center')

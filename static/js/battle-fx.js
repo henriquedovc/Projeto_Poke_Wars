@@ -213,6 +213,8 @@
   }
 
   async function play() {
+    // Botão AUTO: a cutscene de 10 s (auto-cutscene.js) toca antes; o último turno só anima depois.
+    if (window.AutoCutscene) await window.AutoCutscene.finished();
     const arena = document.querySelector('[data-battle]');
     const dataElement = document.getElementById('battle-turn-animation');
     if (!arena || !dataElement) return;

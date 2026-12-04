@@ -1,0 +1,293 @@
+/* ⚠ Mudou este arquivo? Troque o valor de asset_v no começo de templates/base.html (senão o navegador usa a versão antiga do cache). */
+/*
+ * Cartas colecionáveis (Pokédex e Meus Pokémon) + ficha do Pokémon (hero + abas) + chips de tipo.
+ * Escolhidos pelo usuário em 2026-12-04 (opção "2 + B"). Carregado DEPOIS do theme-dark.css
+ * (as regras [data-theme="dark"] daqui ficam no próprio arquivo) e antes do motion.css.
+ *
+ * Variáveis que os templates põem no style="" de cada carta/ficha:
+ *   --t1 / --t2 = cor do tipo primário / secundário (filtro tipo_cor em pokedex/templatetags/pokemon_ui.py)
+ *   --tc        = cor de um tipo só (chip de tipo, golpe)
+ *
+ * Sprites: GIF da Showdown (tamanhos variados) usa caixa pela metade + zoom: 2 (pixels nítidos,
+ * mesmo truque do motion.css); PNG de 96 px usa a caixa inteira. ⚠ Não use zoom em elementos
+ * com position: absolute (o zoom dobra os deslocamentos).
+ */
+
+/* ---------- chip de tipo (cor oficial, nome em português) ---------- */
+
+.type-chip {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 2px solid color-mix(in srgb, var(--tc) 70%, #000);
+  border-radius: 4px;
+  background: var(--tc);
+  color: #fff;
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  line-height: 1.6;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 35%);
+  white-space: nowrap;
+}
+.type-chip--light { color: #1f2a33; text-shadow: none; }   /* tipos de cor clara (lista TIPOS_CLAROS) */
+.battle-card__types { gap: 5px; }
+
+/* ---------- carta colecionável ---------- */
+
+/* sem perspective na grade: o ponto de fuga ficava no centro da grade e distorcia as cartas das pontas (a perspectiva vai no transform de cada carta, poke-cards.js) */
+
+/* --rc = cor da moldura (pode ser degradê), --rg = brilho em volta (só épico+) */
+.tcg-card {
+  --rc: #9aa39a;
+  --rg: transparent;
+  position: relative;
+  min-width: 0;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--rc);
+  box-shadow: 0 0 0 2px var(--line), 5px 6px 0 var(--shadow), 0 0 22px var(--rg);
+  transition: transform .15s ease;
+}
+.tcg-card--incomum { --rc: #5fae7a; }
+.tcg-card--raro { --rc: #3f8fc0; }
+.tcg-card--epico { --rc: linear-gradient(160deg, #9b6cd0, #5e3a92 60%, #c79cf0); --rg: rgb(155 108 208 / 45%); }
+.tcg-card--lendario { --rc: linear-gradient(160deg, #ffd76a, #c08a1c 55%, #fff1b0); --rg: rgb(255 200 60 / 60%); }
+.tcg-card--mitico {
+  --rc: linear-gradient(120deg, #ff6b6b, #ffd166, #83e377, #61dafb, #b47aff, #ff6b6b);
+  --rg: rgb(255 140 200 / 55%);
+  background-size: 250% 100%;
+  animation: tcg-spectrum 3s linear infinite;
+}
+@keyframes tcg-spectrum { to { background-position: 250% 0; } }
+/* ⚠ O motion.css (carregado depois) põe a animação de entrada "card-in" em .collection-grid > *,
+   o que apagaria o arco-íris. Esta regra é mais específica: a carta mítica perde só a entrada. */
+.tcg-grid > .tcg-card--mitico { animation: tcg-spectrum 3s linear infinite; }
+
+.tcg-card__inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.tcg-card__head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 8px 10px 6px; }
+.tcg-card__name { margin: 0; font-family: var(--font-pixel); font-size: 12px; line-height: 1.4; text-transform: capitalize; overflow-wrap: anywhere; }
+.tcg-card__hp { font-family: var(--font-pixel); font-size: 10px; color: var(--red-deep); white-space: nowrap; }
+
+.tcg-card__art {
+  position: relative;
+  height: 132px;
+  margin: 0 8px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 50% 60%, rgb(255 255 255 / 70%), transparent 60%),
+    linear-gradient(160deg, color-mix(in srgb, var(--t1) 55%, #fff), color-mix(in srgb, var(--t2) 55%, #fff));
+}
+.tcg-card__art img { position: relative; z-index: 1; width: 120px; height: 120px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(2px 3px 0 rgb(0 0 0 / 18%)); }
+.tcg-card__art img[src*="/showdown/"][src$=".gif"] { width: 60px; height: 60px; object-fit: scale-down; zoom: 2; }
+.tcg-card__art > span[aria-hidden] { font-size: 48px; }
+
+/* brilho holográfico: só épico/lendário/mítico (e mais forte no hover); --gx segue o mouse (poke-cards.js) */
+.tcg-card__art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: overlay;
+  background:
+    linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 75%) 45%, transparent 55%),
+    repeating-linear-gradient(60deg, rgb(255 0 128 / 20%) 0 8px, rgb(0 200 255 / 20%) 8px 16px, rgb(255 230 0 / 20%) 16px 24px);
+  background-size: 250% 100%, 100% 100%;
+  background-position: var(--gx, 50%) 0, 0 0;
+  transition: opacity .2s;
+}
+.tcg-card--epico .tcg-card__art::after,
+.tcg-card--lendario .tcg-card__art::after,
+.tcg-card--mitico .tcg-card__art::after { opacity: .55; }
+.tcg-card:hover .tcg-card__art::after { opacity: .85; }
+
+.tcg-card__strip { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 7px 10px 2px; font-family: var(--font-pixel); font-size: 8px; color: var(--ink-soft); }
+.tcg-card__types { display: flex; flex-wrap: wrap; gap: 4px; }
+.tcg-card__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px 10px 8px; }
+.tcg-card__stats div { padding: 3px 0; border-radius: 4px; background: var(--paper-deep); text-align: center; font-family: var(--font-pixel); font-size: 10px; }
+.tcg-card__stats small { display: block; font-size: 7px; color: var(--ink-soft); }
+.tcg-card__foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 7px 10px; border-top: 2px dashed var(--line); font-family: var(--font-pixel); font-size: 9px; }
+.tcg-card__gem { display: inline-flex; align-items: center; gap: 5px; }
+.tcg-card__gem::before { content: ''; width: 10px; height: 10px; transform: rotate(45deg); background: var(--rc); border: 1px solid var(--line); }
+.tcg-card__stars { color: var(--gold-text); letter-spacing: 1px; }
+.tcg-card__team {
+  position: absolute;
+  z-index: 3;
+  top: -8px;
+  left: -8px;
+  padding: 3px 7px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--yellow);
+  color: var(--on-accent);
+  font-family: var(--font-pixel);
+  font-size: 8px;
+}
+.tcg-card.is-fainted .tcg-card__art img { filter: grayscale(1) opacity(.55); }
+.tcg-card__fainted { position: absolute; z-index: 3; bottom: 6px; padding: 2px 6px; border-radius: 3px; background: var(--red); color: var(--on-red); font-family: var(--font-pixel); font-size: 8px; }
+/* Meus Pokémon: a carta inteira é um link (a sobre tudo) */
+.tcg-card__link { position: absolute; inset: 0; z-index: 4; border-radius: 14px; }
+.tcg-card:has(.tcg-card__link) { cursor: pointer; }
+.tcg-card:has(.tcg-card__link:focus-visible) { outline: 3px solid var(--red); outline-offset: 4px; }
+
+/* ---------- ficha do Pokémon: hero ---------- */
+
+.pokemon-hero {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 1.2fr);
+  overflow: hidden;
+  border: 3px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+.pokemon-hero__stage {
+  position: relative;
+  min-height: 330px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--t1) 25%, #fff) 0 30%, transparent 31%),
+    radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--t1) 55%, #fff) 0 48%, transparent 49%),
+    linear-gradient(150deg, color-mix(in srgb, var(--t1) 80%, #fff), color-mix(in srgb, var(--t2) 80%, #fff));
+}
+.pokemon-hero__stage::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-45deg, rgb(255 255 255 / 12%) 0 10px, transparent 10px 20px); }
+.pokemon-hero__stage img { position: relative; width: 240px; height: 240px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(3px 4px 0 rgb(0 0 0 / 18%)); }
+.pokemon-hero__stage img[src*="/showdown/"][src$=".gif"] { width: 80px; height: 80px; object-fit: scale-down; zoom: 3; }
+.pokemon-hero__stage > span[aria-hidden]:not(.pokemon-hero__num) { position: relative; font-size: 80px; }
+.pokemon-hero__num { position: absolute; top: 12px; left: 16px; font-family: var(--font-pixel); font-size: 40px; color: rgb(255 255 255 / 55%); }
+
+.pokemon-hero__info { display: flex; flex-direction: column; gap: 12px; padding: 22px 24px; }
+.pokemon-hero__name { margin: 0; font-family: var(--font-pixel); font-size: 28px; line-height: 1.2; text-transform: capitalize; overflow-wrap: anywhere; }
+.pokemon-hero__species { margin: -6px 0 0; color: var(--ink-soft); font-size: 20px; text-transform: capitalize; }
+.pokemon-hero__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pokemon-hero__level { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; font-family: var(--font-pixel); font-size: 10px; }
+.pokemon-hero__level b { font-size: 16px; }
+/* barra genérica (XP e atributos): --p = porcentagem preenchida, --bc = cor */
+.pokemon-hero__bar { display: block; height: 10px; overflow: hidden; border: 2px solid var(--line); border-radius: 5px; background: var(--paper-deep); }
+.pokemon-hero__bar > span { display: block; width: var(--p); height: 100%; background: var(--bc, var(--blue)); }
+.pokemon-hero__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.pokemon-hero__facts div { padding: 7px 9px; border: 2px solid var(--line); border-radius: 8px; background: var(--paper-deep); }
+.pokemon-hero__facts dt { font-family: var(--font-pixel); font-size: 8px; color: var(--ink-soft); }
+.pokemon-hero__facts dd { margin: 2px 0 0; font-family: var(--font-pixel); font-size: 13px; overflow-wrap: anywhere; }
+.pokemon-hero__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
+.pokemon-hero__actions form { margin: 0; }
+
+/* ---------- ficha: abas ---------- */
+
+.pokemon-tabs { display: flex; gap: 6px; margin: 22px 0 0; padding-left: 12px; }
+.pokemon-tabs__tab {
+  padding: 10px 16px;
+  border: 3px solid var(--line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--paper-deep);
+  color: var(--ink-soft);
+  font-family: var(--font-pixel);
+  font-size: 11px;
+}
+.pokemon-tabs__tab.is-on { position: relative; top: 3px; background: var(--surface); color: var(--ink); box-shadow: inset 0 4px 0 var(--t1); }
+.pokemon-tabpanel { padding: 20px 22px; border: 3px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 6px 6px 0 var(--shadow); }
+.pokemon-tabpanel[hidden] { display: none; }
+/* ⚠ O motion.css anima a entrada de todo filho do .site-main (page-in, começa invisível). Uma aba
+   escondida que volta a aparecer reiniciaria essa animação e piscaria: aqui ela fica desligada. */
+.site-main > .pokemon-tabpanel { animation: none; }
+
+.pokemon-attr { display: grid; grid-template-columns: 150px 50px minmax(0, 1fr) 200px; align-items: center; gap: 12px; padding: 8px 0; }
+.pokemon-attr h3 { margin: 0; font-family: var(--font-pixel); font-size: 10px; }
+.pokemon-attr__value { font-family: var(--font-pixel); font-size: 14px; text-align: right; }
+.pokemon-attr__bar > span { --bc: linear-gradient(90deg, var(--t1), var(--yellow)); }
+.pokemon-attr__meta { display: flex; justify-content: flex-end; align-items: center; gap: 6px; font-family: var(--font-pixel); font-size: 9px; color: var(--ink-soft); white-space: nowrap; }
+
+.pokemon-moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pokemon-move { padding: 10px 12px; border: 2px solid var(--line); border-left: 8px solid var(--tc); border-radius: 8px; background: var(--paper-deep); }
+.pokemon-move h3 { margin: 0 0 6px; font-family: var(--font-pixel); font-size: 12px; text-transform: capitalize; }
+.pokemon-move p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; font-family: var(--font-pixel); font-size: 9px; color: var(--ink-soft); }
+
+.pokemon-chain { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px; }
+.pokemon-chain__step { min-width: 150px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 12px; background: var(--paper-deep); text-align: center; display: grid; justify-items: center; gap: 2px; }
+.pokemon-chain__step.is-now { background: color-mix(in srgb, var(--yellow) 35%, var(--surface)); }
+.pokemon-chain__step.is-ready { border-color: var(--green); box-shadow: inset 0 0 0 2px var(--green); }
+.pokemon-chain__step img { width: 96px; height: 96px; object-fit: contain; image-rendering: pixelated; }
+.pokemon-chain__step img[src*="/showdown/"][src$=".gif"] { object-fit: scale-down; }   /* GIF em 1x: zoom quebrado borraria os pixels */
+.pokemon-chain__step b { font-family: var(--font-pixel); font-size: 11px; text-transform: capitalize; }
+.pokemon-chain__step small { max-width: 190px; font-family: var(--font-pixel); font-size: 8px; color: var(--ink-soft); }
+.pokemon-chain__arrow { font-size: 26px; color: var(--ink); }
+.pokemon-chain__next { display: grid; gap: 8px; justify-items: center; }
+
+/* ---------- celular ---------- */
+
+@media (max-width: 820px) {
+  .pokemon-hero { grid-template-columns: 1fr; }
+  .pokemon-hero__stage { min-height: 240px; }
+  .pokemon-attr { grid-template-columns: 110px 40px minmax(0, 1fr); }
+  .pokemon-attr__meta { grid-column: 1 / -1; justify-content: flex-start; }
+  .pokemon-moves { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .pokemon-hero__facts { grid-template-columns: 1fr; }
+  .pokemon-hero__num { font-size: 28px; }
+  .pokemon-tabs { padding-left: 0; }
+  .pokemon-tabs__tab { padding: 9px 10px; font-size: 9px; }
+  .tcg-card__art { height: 110px; }
+}
+
+/* ---------- modo escuro ---------- */
+
+[data-theme="dark"] .type-chip { border-width: 1px; }
+[data-theme="dark"] .tcg-card { box-shadow: 0 0 0 1px #000, 0 8px 18px rgb(0 0 0 / 45%), 0 0 26px var(--rg); }
+[data-theme="dark"] .tcg-card__inner { border-width: 1px; border-color: #0d1117; }
+[data-theme="dark"] .tcg-card__art {
+  border-width: 1px;
+  background:
+    radial-gradient(circle at 50% 60%, rgb(255 255 255 / 10%), transparent 60%),
+    linear-gradient(160deg, color-mix(in srgb, var(--t1) 45%, #111821), color-mix(in srgb, var(--t2) 45%, #111821));
+}
+[data-theme="dark"] .tcg-card__stats div { background: #0f151e; }
+[data-theme="dark"] .tcg-card__foot { border-top-width: 1px; }
+[data-theme="dark"] .pokemon-hero,
+[data-theme="dark"] .pokemon-tabpanel,
+[data-theme="dark"] .pokemon-tabs__tab,
+[data-theme="dark"] .pokemon-hero__facts div,
+[data-theme="dark"] .pokemon-hero__bar,
+[data-theme="dark"] .pokemon-move,
+[data-theme="dark"] .pokemon-chain__step { border-width: 1px; }
+[data-theme="dark"] .pokemon-tabs__tab.is-on { top: 1px; }
+[data-theme="dark"] .pokemon-hero__stage {
+  background:
+    radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--t1) 30%, #161d27) 0 30%, transparent 31%),
+    radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--t1) 18%, #161d27) 0 48%, transparent 49%),
+    linear-gradient(150deg, color-mix(in srgb, var(--t1) 35%, #0d1117), color-mix(in srgb, var(--t2) 35%, #0d1117));
+}
+[data-theme="dark"] .pokemon-hero__stage::before { background: repeating-linear-gradient(-45deg, rgb(255 255 255 / 4%) 0 10px, transparent 10px 20px); }
+[data-theme="dark"] .pokemon-hero__num { color: rgb(255 255 255 / 14%); }
+[data-theme="dark"] .pokemon-chain__step.is-now { background: #2a2414; }
+
+/*
+ * Correção: no escuro o theme-dark.css deixa .rarity/.iv-rarity com fundo transparente e
+ * o "Mítico" usa texto escuro (feito para o fundo arco-íris) -> ficava invisível. Devolve o arco-íris.
+ */
+[data-theme="dark"] .iv-rarity--mitico,
+[data-theme="dark"] .rarity--mitico {
+  background: linear-gradient(110deg, #ff6b6b, #ffd166, #83e377, #61dafb, #b47aff, #ff6b6b);
+  background-size: 250% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tcg-card--mitico,
+  .tcg-grid > .tcg-card--mitico { animation: none; }
+  .tcg-card { transition: none; }
+}

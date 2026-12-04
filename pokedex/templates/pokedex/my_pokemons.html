@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
-{% block titulo %}Meus Pokémon • Pokemon Battle{% endblock %}
+{% load pokemon_ui %}
+{% block titulo %}Meus Pokémon • Poke Wars{% endblock %}
 {% block conteudo %}
 <section class="page-heading"><div><span class="eyebrow">SUA COLEÇÃO</span><h1 class="page-title">Meus Pokémon</h1><p class="page-subtitle">Os companheiros que você encontrou pelo caminho.</p></div><span class="count-chip">{{ total_capturas }} CAPTURADOS</span></section>
 <form class="collection-filters collection-filters--team" method="get" action="{% url 'my_pokemons' %}" role="search">
@@ -11,7 +12,7 @@
     <label for="team-type">TIPO</label>
     <select id="team-type" name="tipo">
       <option value="">Todos os tipos</option>
-      {% for tipo in tipos %}<option value="{{ tipo }}"{% if filtros.tipo == tipo %} selected{% endif %}>{{ tipo|title }}</option>{% endfor %}
+      {% for tipo in tipos %}<option value="{{ tipo }}"{% if filtros.tipo == tipo %} selected{% endif %}>{{ tipo|tipo_pt }}</option>{% endfor %}
     </select>
   </div>
   <div class="collection-filters__field">
@@ -34,13 +35,26 @@
 </form>
 <p class="filter-summary" role="status">{{ meus_pokemons|length }} de {{ total_capturas }} capturados</p>
 {% include 'pokedex/_capture_cleanup.html' with cleanup_id='team-cleanup' %}
-<div class="collection-grid">
+{% comment %}
+  Carta colecionável (CSS em static/css/poke-cards.css; inclinação 3D em static/js/poke-cards.js).
+  captura.carta (HP/ATQ/DEF/VEL + estrelas) vem de _dados_da_carta em pokedex/views.py.
+{% endcomment %}
+<div class="collection-grid tcg-grid">
   {% for captura in meus_pokemons %}
-  <article class="poke-card poke-card--{{ captura.especie.raridade|default:'comum'|slugify }}">
-    <div class="poke-card__visual">{% if captura.especie.sprite %}<img src="{{ captura.especie.sprite }}" alt="Sprite de {{ captura.especie.nome }}" loading="lazy">{% else %}<span aria-hidden="true">◉</span>{% endif %}</div>
-    <div class="poke-card__body"><span class="poke-card__number">{{ captura.especie.nome }}</span><h2 class="poke-card__name">{{ captura.apelido|default:captura.especie.nome }}</h2><div class="poke-card__meta"><span class="rarity rarity--{{ captura.especie.raridade|default:'comum'|slugify }}">{{ captura.especie.raridade|default:'Comum' }}</span><span>NV. {{ captura.nivel }}</span></div><div class="poke-card__iv-summary"><span>IV GERAL</span><strong>{{ captura.media_ivs }} / 31</strong><span class="iv-rarity iv-rarity--{{ captura.raridade_iv_geral }}">{{ captura.raridade_iv_geral_label }}</span></div>{% if captura.posicao_equipe or captura.desmaiado %}<div class="poke-card__badges">{% if captura.posicao_equipe %}<span class="team-badge">EQUIPE #{{ captura.posicao_equipe }}</span>{% endif %}{% if captura.desmaiado %}<span class="team-badge team-badge--fainted">DESMAIADO</span>{% endif %}</div>{% endif %}<span class="poke-card__inspect">INSPECIONAR <span aria-hidden="true">→</span></span></div>
-    <a class="poke-card__inspect-link" href="{% url 'pokemon_detail' captura.pk %}" aria-label="Inspecionar {{ captura.apelido|default:captura.especie.nome }}"></a>
+  {% with especie=captura.especie nome=captura.apelido|default:captura.especie.nome %}
+  <article class="tcg-card tcg-card--{{ especie.raridade|default:'comum'|slugify }}{% if captura.desmaiado %} is-fainted{% endif %}" style="--t1: {{ especie.tipo_primario|tipo_cor }}; --t2: {{ especie.tipo_secundario|default:especie.tipo_primario|tipo_cor }}">
+    {% if captura.posicao_equipe %}<span class="tcg-card__team">EQUIPE #{{ captura.posicao_equipe }}</span>{% endif %}
+    <div class="tcg-card__inner">
+      <div class="tcg-card__head"><h2 class="tcg-card__name">{{ nome }}</h2><span class="tcg-card__hp">HP {{ captura.carta.hp }}</span></div>
+      <div class="tcg-card__art">{% if especie.sprite %}<img src="{{ especie.sprite }}" alt="Sprite de {{ especie.nome }}" loading="lazy">{% else %}<span aria-hidden="true">◉</span>{% endif %}{% if captura.desmaiado %}<span class="tcg-card__fainted">DESMAIADO</span>{% endif %}</div>
+      <div class="tcg-card__strip"><span class="tcg-card__types">{% include 'pokedex/_type_chip.html' with tipo=especie.tipo_primario %}{% if especie.tipo_secundario %}{% include 'pokedex/_type_chip.html' with tipo=especie.tipo_secundario %}{% endif %}</span><span>NV. {{ captura.nivel }}</span></div>
+      <div class="tcg-card__stats"><div><small>ATQ</small>{{ captura.carta.ataque }}</div><div><small>DEF</small>{{ captura.carta.defesa }}</div><div><small>VEL</small>{{ captura.carta.velocidade }}</div></div>
+      <div class="tcg-card__foot"><span class="tcg-card__gem">{{ especie.get_raridade_display }}</span><span title="IV geral {{ captura.media_ivs }} / 31 ({{ captura.raridade_iv_geral_label }})"><span class="tcg-card__stars" aria-hidden="true">{{ captura.carta.estrelas }}</span> IV {{ captura.media_ivs }}</span></div>
+    </div>
+    {# link invisível cobrindo a carta inteira #}
+    <a class="tcg-card__link" href="{% url 'pokemon_detail' captura.pk %}" aria-label="Inspecionar {{ nome }}"></a>
   </article>
+  {% endwith %}
   {% empty %}
   <div class="pixel-panel empty-state">
     <div class="empty-state__icon">◉</div>

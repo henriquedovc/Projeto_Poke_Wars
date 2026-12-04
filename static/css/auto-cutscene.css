@@ -1,0 +1,311 @@
+/* ⚠ Mudou este arquivo? Troque o valor de asset_v no começo de templates/base.html (senão o navegador usa a versão antiga do cache). */
+/*
+ * Cutscene da auto-batalha (static/js/auto-cutscene.js monta o HTML).
+ * 10 s por encontro: faixa "Batalhando..." + um palco que se alterna entre 3 cenas
+ * (silhuetas no campo / pokébola girando / mini mapa) + caixa de texto estilo GBA embaixo.
+ * Tudo genérico: nenhum sprite de pokémon de verdade.
+ *
+ * Cores dos tokens de styles.css / theme-dark.css (funciona nos dois temas).
+ * ⚠ Movimento: toda animação fica dentro de @media (prefers-reduced-motion: no-preference).
+ *   Fora dele a cutscene continua durando 10 s, mas parada (só o texto e a barra mudam).
+ * ⚠ Nomes de classe usados pelo JS: .auto-cutscene*, .is-*, data-scene, data-outcome. Mudou
+ *   aqui, mude lá.
+ */
+
+/* ---------- moldura ---------- */
+.auto-cutscene {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;          /* acima do cabeçalho e das mensagens */
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(10 14 20 / 78%);
+}
+.auto-cutscene__frame {
+  position: relative;
+  width: min(640px, 100%);
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 4px solid var(--line);
+  box-shadow: 8px 8px 0 var(--shadow);
+  overflow: hidden;
+}
+.auto-cutscene__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.auto-cutscene__status { color: var(--gold-text); }
+.auto-cutscene__bar {
+  height: 14px;
+  border: 3px solid var(--line);
+  background: var(--paper-deep);
+}
+.auto-cutscene__bar-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: repeating-linear-gradient(90deg, var(--green) 0 10px, color-mix(in srgb, var(--green) 70%, #fff) 10px 20px);
+}
+
+/* clarão de impacto (o JS liga .is-on por um instante) */
+.auto-cutscene__flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* ---------- palco (as 3 cenas) ---------- */
+.auto-cutscene__stage {
+  position: relative;
+  height: clamp(200px, 42vh, 300px);
+  border: 3px solid var(--line);
+  overflow: hidden;
+  background: var(--paper-deep);
+}
+.auto-cutscene__stage > * { position: absolute; }
+
+/* resultado grande no meio do palco (aparece nos últimos ~2 s) */
+.auto-cutscene__result {
+  inset: auto 0 50% 0;
+  transform: translateY(50%) scale(.6);
+  text-align: center;
+  font-family: var(--font-pixel);
+  font-size: clamp(22px, 6vw, 38px);
+  line-height: 1.3;
+  color: var(--surface);
+  text-shadow: 3px 3px 0 var(--line), -2px -2px 0 var(--line), 2px -2px 0 var(--line), -2px 2px 0 var(--line);
+  opacity: 0;
+  z-index: 2;
+}
+.is-result .auto-cutscene__result { opacity: 1; transform: translateY(50%) scale(1); }
+[data-outcome="won"] .auto-cutscene__result { color: var(--green); }
+[data-outcome="lost"] .auto-cutscene__result { color: var(--red); }
+[data-outcome="captured"] .auto-cutscene__result { color: var(--yellow); }
+[data-outcome="fled"] .auto-cutscene__result,
+[data-outcome="ended"] .auto-cutscene__result { color: var(--blue); }
+
+/* --- cena 1: silhuetas no campo verde --- */
+[data-scene="field"] .auto-cutscene__stage {
+  background: linear-gradient(var(--sky) 0 45%, var(--grass) 45% 100%);
+}
+.auto-cutscene__pad {
+  width: 42%;
+  height: 16%;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--grass) 60%, var(--line));
+}
+.auto-cutscene__pad--foe { right: 6%; top: 38%; }
+.auto-cutscene__pad--ally { left: 4%; bottom: 6%; }
+.auto-cutscene__mon {
+  width: 30%;
+  max-width: 150px;
+  color: #1c2430;            /* silhueta: sempre escura, nos dois temas */
+  transition: transform .5s, opacity .5s;
+}
+.auto-cutscene__mon svg { display: block; width: 100%; height: auto; }
+.auto-cutscene__mon--foe { right: 12%; top: 8%; }
+.auto-cutscene__mon--ally { left: 10%; bottom: 12%; transform: scaleX(-1); }
+.auto-cutscene__mon.is-hit { filter: brightness(3); }
+/* fim: quem perdeu some. ⚠ .is-result e data-outcome ficam no MESMO elemento (a moldura). */
+.is-result[data-outcome="won"] .auto-cutscene__mon--foe,
+.is-result[data-outcome="ended"] .auto-cutscene__mon--foe { opacity: 0; transform: translateY(40%); }
+.is-result[data-outcome="lost"] .auto-cutscene__mon--ally { opacity: 0; transform: scaleX(-1) translateY(40%); }
+.is-result[data-outcome="captured"] .auto-cutscene__mon--foe { opacity: 0; transform: scale(.1); }
+.is-result[data-outcome="fled"] .auto-cutscene__mon--ally { opacity: 0; transform: scaleX(-1) translateX(80%); }
+
+/* --- cena 2: pokébola girando, faíscas e cores de tipos ao fundo --- */
+[data-scene="ball"] .auto-cutscene__stage { background: var(--night); }
+.auto-cutscene__types {
+  inset: -50%;
+  /* cores de tipos (fogo, água, planta, elétrico, psíquico, gelo, dragão) */
+  background: conic-gradient(#f08030, #6890f0, #78c850, #f8d030, #f85888, #98d8d8, #7038f8, #f08030);
+  opacity: .35;
+}
+.auto-cutscene__ball {
+  left: 50%;
+  top: 50%;
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
+}
+.auto-cutscene__ball-top,
+.auto-cutscene__ball-bottom {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 50%;
+  border: 5px solid #1c2430;
+  transition: transform .45s;
+}
+.auto-cutscene__ball-top { top: 0; background: var(--red); border-radius: 48px 48px 0 0; border-bottom-width: 3px; transform-origin: 10% 100%; }
+.auto-cutscene__ball-bottom { bottom: 0; background: #f3f7ef; border-radius: 0 0 48px 48px; border-top-width: 3px; }
+.auto-cutscene__ball-button {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+  background: #f3f7ef;
+  border: 5px solid #1c2430;
+  z-index: 1;
+}
+.is-result .auto-cutscene__ball-top { transform: rotate(-70deg) translateY(-12px); }
+.is-result .auto-cutscene__ball-button { opacity: 0; }
+.auto-cutscene__sparks { inset: 0; }
+.auto-cutscene__spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  background: var(--yellow);
+  box-shadow: 0 0 0 2px #1c2430;
+  opacity: 0;
+}
+
+/* --- cena 4: mini mapa pixelado --- */
+[data-scene="map"] .auto-cutscene__stage { background: #5aa850; }
+.auto-cutscene__map {
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  grid-template-rows: repeat(var(--rows), 1fr);
+}
+.auto-cutscene__tile { border: 1px solid rgb(0 0 0 / 8%); }
+.auto-cutscene__tile--grass { background: #5aa850; }
+.auto-cutscene__tile--tall { background: repeating-linear-gradient(135deg, #3f8a3a 0 4px, #5aa850 4px 8px); }
+.auto-cutscene__tile--path { background: #e0c890; }
+.auto-cutscene__tile--tree { background: radial-gradient(circle at 50% 40%, #2f6b2c 0 45%, #5aa850 47%); }
+.auto-cutscene__tile--water { background: repeating-linear-gradient(0deg, #4f9fc2 0 6px, #6cb6d6 6px 12px); }
+.auto-cutscene__hero {
+  /* ícone da equipe: posição em % da grade (o JS muda --x / --y) */
+  left: calc(var(--x) * 100% / var(--cols));
+  top: calc(var(--y) * 100% / var(--rows));
+  width: calc(100% / var(--cols));
+  height: calc(100% / var(--rows));
+  display: grid;
+  place-items: center;
+  transition: left .25s steps(2), top .25s steps(2);
+  z-index: 1;
+}
+.auto-cutscene__hero-icon {
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(var(--red) 0 45%, #1c2430 45% 55%, #f3f7ef 55%);
+  border: 3px solid #1c2430;
+}
+.auto-cutscene__alert {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  font-family: var(--font-pixel);
+  font-size: 18px;
+  line-height: 1.3;
+  background: #fff;
+  color: var(--red);
+  border: 3px solid #1c2430;
+  opacity: 0;
+}
+.auto-cutscene__hero.is-alert .auto-cutscene__alert { opacity: 1; }
+
+/* ---------- caixa de texto estilo GBA ---------- */
+.auto-cutscene__text {
+  position: relative;
+  min-height: 92px;
+  margin: 0;
+  padding: 14px 40px 14px 18px;
+  background: var(--surface);
+  border: 4px solid var(--line);
+  outline: 3px solid var(--blue);
+  outline-offset: -9px;
+  font-family: var(--font-pixel);
+  font-size: clamp(16px, 2.6vw, 20px);
+  line-height: 1.5;
+}
+.auto-cutscene__arrow {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  color: var(--red);
+  font-size: 14px;
+}
+
+/* ---------- modo escuro ---------- */
+[data-theme="dark"] .auto-cutscene { background: rgb(0 0 0 / 82%); }
+[data-theme="dark"] [data-scene="field"] .auto-cutscene__stage {
+  background: linear-gradient(#24465a 0 45%, #2f6a3a 45% 100%);
+}
+[data-theme="dark"] .auto-cutscene__pad { background: #234f2c; }
+[data-theme="dark"] .auto-cutscene__mon { color: #05080c; }
+[data-theme="dark"] .auto-cutscene__types { opacity: .25; }
+[data-theme="dark"] .auto-cutscene__map { filter: brightness(.75); }
+
+/* ---------- animações (só para quem não pediu menos movimento) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* ⚠ A entrada fica no overlay, não na moldura: a moldura troca de animação a cada tremida
+     (.is-shake) e, ao tirar a classe, a animação de entrada recomeçaria do zero (piscando). */
+  .auto-cutscene { animation: auto-cs-in .3s ease-out; }
+  .auto-cutscene__frame.is-shake { animation: auto-cs-shake .3s steps(4); }
+  .auto-cutscene__flash.is-on { animation: auto-cs-flash .25s ease-out; }
+  .auto-cutscene__bar-fill { transition: width .25s linear; }
+  .auto-cutscene__result { transition: opacity .3s, transform .35s cubic-bezier(.2, 1.6, .4, 1); }
+  .is-result .auto-cutscene__result { animation: auto-cs-blink .5s steps(2) 3 .35s; }
+
+  /* silhuetas respirando; avanço de quem ataca */
+  .auto-cutscene__mon svg { animation: auto-cs-bob 1s steps(2) infinite; }
+  .auto-cutscene__mon--foe.is-attack { animation: auto-cs-lunge-foe .35s ease-out; }
+  .auto-cutscene__mon--ally.is-attack { animation: auto-cs-lunge-ally .35s ease-out; }
+
+  /* pokébola: fundo girando, bola balançando, faíscas saindo */
+  .auto-cutscene__types { animation: auto-cs-spin 6s linear infinite; }
+  .auto-cutscene__ball { animation: auto-cs-wobble 1.6s ease-in-out infinite; }
+  .auto-cutscene__ball.is-hit { animation: auto-cs-jolt .35s steps(3); }
+  .is-result .auto-cutscene__ball { animation: none; }
+  .auto-cutscene__spark.is-on { animation: auto-cs-spark .6s ease-out; }
+
+  .auto-cutscene__hero.is-alert .auto-cutscene__alert { animation: auto-cs-pop .3s steps(3); }
+  .auto-cutscene__arrow { animation: auto-cs-bob 0.8s steps(2) infinite; }
+}
+
+@keyframes auto-cs-in { from { opacity: 0; } }
+@keyframes auto-cs-shake {
+  25% { transform: translate(-6px, 3px); }
+  50% { transform: translate(5px, -4px); }
+  75% { transform: translate(-3px, -2px); }
+}
+@keyframes auto-cs-flash { from { opacity: .75; } to { opacity: 0; } }
+@keyframes auto-cs-blink { 50% { opacity: .35; } }
+@keyframes auto-cs-bob { 50% { transform: translateY(-4px); } }
+@keyframes auto-cs-lunge-foe { 50% { transform: translate(-30%, 25%); } }
+@keyframes auto-cs-lunge-ally { 50% { transform: scaleX(-1) translate(-30%, -25%); } }
+@keyframes auto-cs-spin { to { transform: rotate(360deg); } }
+@keyframes auto-cs-wobble { 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+@keyframes auto-cs-jolt { 33% { transform: translateX(-10px) rotate(-20deg); } 66% { transform: translateX(10px) rotate(20deg); } }
+@keyframes auto-cs-spark {
+  from { opacity: 1; transform: rotate(var(--a)) translateX(30px); }
+  to { opacity: 0; transform: rotate(var(--a)) translateX(150px) scale(.4); }
+}
+@keyframes auto-cs-pop { from { transform: translateX(-50%) scale(.3); } }
+
+@media (max-width: 520px) {
+  .auto-cutscene { padding: 8px; }
+  .auto-cutscene__frame { padding: 10px; }
+  .auto-cutscene__top { font-size: 10px; }
+  .auto-cutscene__ball { width: 72px; height: 72px; margin: -36px 0 0 -36px; }
+}

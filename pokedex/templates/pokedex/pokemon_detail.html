@@ -1,87 +1,116 @@
 {% extends 'base.html' %}
+{% load pokemon_ui %}
 {% block titulo %}{{ nome_exibido }} • Meus Pokémon{% endblock %}
 {% block conteudo %}
+{% comment %}
+  Ficha do Pokémon: sprite grande sobre a cor do tipo + abas (Atributos, Golpes, Evolução).
+  CSS em static/css/poke-cards.css (.pokemon-hero, .pokemon-tabs...); as abas trocam por
+  static/js/poke-cards.js (sem JS só a primeira aparece).
+  ⚠ Os testes (pokedex/tests.py) procuram "PRÓXIMA EVOLUÇÃO", "faltam N níveis" e "EVOLUIR</button>"
+    nesta página: as abas escondidas continuam no HTML, só com o atributo hidden.
+{% endcomment %}
+{% with especie=captura.especie %}
 <a class="pixel-btn pixel-btn--secondary pokemon-detail__back" href="{% url 'my_pokemons' %}">← MEUS POKÉMON</a>
-<section class="page-heading pokemon-detail__heading">
-  <div><span class="eyebrow">FICHA DO TREINADOR</span><h1 class="page-title">{{ nome_exibido }}</h1><p class="page-subtitle">{{ captura.especie.nome }} · Nº {{ captura.especie.pokeapi_id|stringformat:'03d' }}</p></div>
-  <div class="pokemon-detail__level-stack">
-    <span class="count-chip">NÍVEL {{ captura.nivel }}</span>
-    <div class="pokemon-detail__xp" role="img" aria-label="Experiência: faltam {{ xp.to_next }} de XP para o próximo nível">
-      <span class="pokemon-detail__xp-label">XP</span>
-      <span class="pokemon-detail__xp-bar"><span style="--xp: {{ xp.percent }}%"></span></span>
-      <span class="pokemon-detail__xp-text">{% if xp.needed %}{{ xp.current }} / {{ xp.needed }}{% else %}Nível máximo{% endif %}</span>
+<section class="pokemon-hero" style="--t1: {{ especie.tipo_primario|tipo_cor }}; --t2: {{ especie.tipo_secundario|default:especie.tipo_primario|tipo_cor }}" aria-label="Resumo do Pokémon">
+  <div class="pokemon-hero__stage">
+    <span class="pokemon-hero__num" aria-hidden="true">#{{ especie.pokeapi_id|stringformat:'03d' }}</span>
+    {% if especie.sprite %}<img src="{{ especie.sprite }}" alt="{{ especie.nome }}" fetchpriority="high">{% else %}<span aria-hidden="true">◉</span>{% endif %}
+  </div>
+  <div class="pokemon-hero__info">
+    <span class="eyebrow">FICHA DO TREINADOR · Nº {{ especie.pokeapi_id|stringformat:'03d' }}</span>
+    <h1 class="pokemon-hero__name">{{ nome_exibido }}</h1>
+    {% if captura.apelido %}<p class="pokemon-hero__species">{{ especie.nome }}</p>{% endif %}
+    <div class="pokemon-hero__tags">
+      {% include 'pokedex/_type_chip.html' with tipo=especie.tipo_primario %}{% if especie.tipo_secundario %}{% include 'pokedex/_type_chip.html' with tipo=especie.tipo_secundario %}{% endif %}
+      <span class="rarity rarity--{{ especie.raridade|slugify }}">{{ especie.get_raridade_display }}</span>
+      {% if captura.posicao_equipe %}<span class="team-badge">EQUIPE #{{ captura.posicao_equipe }}</span>{% endif %}
+      {% if captura.desmaiado %}<a class="team-badge team-badge--fainted" href="{% url 'pokemon_center' %}">DESMAIADO · volta em {{ captura.minutos_para_cura }} min</a>{% endif %}
     </div>
-    <div class="pokemon-detail__overall-iv iv-rarity--{{ raridade_iv_geral }}">
-      <span>IV GERAL</span>
-      <strong>{{ media_ivs }} / 31</strong>
-      <span>{{ raridade_iv_geral_label }}</span>
+    <div class="pokemon-hero__level" role="img" aria-label="Nível {{ captura.nivel }}. Experiência: faltam {{ xp.to_next }} de XP para o próximo nível">
+      <b>NV. {{ captura.nivel }}</b>
+      <span class="pokemon-hero__bar"><span style="--p: {{ xp.percent }}%"></span></span>
+      <span>{% if xp.needed %}{{ xp.current }} / {{ xp.needed }} XP{% else %}Nível máximo{% endif %}</span>
     </div>
-    {% if captura.posicao_equipe %}<span class="team-badge">EQUIPE #{{ captura.posicao_equipe }}</span>{% endif %}
-    {% if captura.desmaiado %}<a class="team-badge team-badge--fainted" href="{% url 'pokemon_center' %}">DESMAIADO · volta em {{ captura.minutos_para_cura }} min</a>{% endif %}
-    <form method="post" action="{% if captura.posicao_equipe %}{% url 'team_change' captura.pk 'remover' %}{% else %}{% url 'team_change' captura.pk 'adicionar' %}{% endif %}" class="pokemon-detail__battle-form">
-      {% csrf_token %}
-      <input type="hidden" name="next" value="{{ request.path }}">
-      <button class="pixel-btn{% if captura.posicao_equipe %} pixel-btn--secondary{% endif %}" type="submit">{% if captura.posicao_equipe %}TIRAR DA EQUIPE{% else %}ADICIONAR À EQUIPE{% endif %}</button>
-    </form>
-    {% if pode_evoluir %}
-    <form method="post" action="{% url 'evolve_pokemon' captura.pk %}" class="pokemon-detail__battle-form">
-      {% csrf_token %}
-      <button class="pixel-btn pixel-btn--secondary" type="submit">EVOLUIR</button>
-    </form>
-    {% endif %}
+    <dl class="pokemon-hero__facts">
+      <div><dt>IV GERAL</dt><dd>{{ media_ivs }}/31 <span class="iv-rarity iv-rarity--{{ raridade_iv_geral }}">{{ raridade_iv_geral_label }}</span></dd></div>
+      <div><dt>CAPTURADO EM</dt><dd>{{ captura.data_captura|date:'d/m/Y' }}</dd></div>
+      <div><dt>APELIDO</dt><dd>{{ captura.apelido|default:'—' }}</dd></div>
+    </dl>
+    <div class="pokemon-hero__actions">
+      <form method="post" action="{% if captura.posicao_equipe %}{% url 'team_change' captura.pk 'remover' %}{% else %}{% url 'team_change' captura.pk 'adicionar' %}{% endif %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button class="pixel-btn{% if captura.posicao_equipe %} pixel-btn--secondary{% endif %}" type="submit">{% if captura.posicao_equipe %}TIRAR DA EQUIPE{% else %}ADICIONAR À EQUIPE{% endif %}</button>
+      </form>
+      {% if pode_evoluir %}
+      <form method="post" action="{% url 'evolve_pokemon' captura.pk %}">
+        {% csrf_token %}
+        <button class="pixel-btn pixel-btn--blue" type="submit">EVOLUIR</button>
+      </form>
+      {% endif %}
+    </div>
   </div>
 </section>
-<div class="pokemon-detail__layout">
-  <section class="pixel-panel pokemon-detail__identity" aria-label="Informações do Pokémon">
-    <div class="pokemon-detail__sprite">
-      {% if captura.especie.sprite %}<img src="{{ captura.especie.sprite }}" alt="{{ captura.especie.nome }}" fetchpriority="high">{% else %}<span aria-hidden="true">◉</span>{% endif %}
+
+<div class="pokemon-tabs" role="tablist" aria-label="Detalhes" style="--t1: {{ especie.tipo_primario|tipo_cor }}">
+  <button class="pokemon-tabs__tab is-on" type="button" role="tab" id="tab-atributos" aria-controls="aba-atributos" aria-selected="true" data-tab="aba-atributos">ATRIBUTOS</button>
+  <button class="pokemon-tabs__tab" type="button" role="tab" id="tab-golpes" aria-controls="aba-golpes" aria-selected="false" tabindex="-1" data-tab="aba-golpes">GOLPES</button>
+  <button class="pokemon-tabs__tab" type="button" role="tab" id="tab-evolucao" aria-controls="aba-evolucao" aria-selected="false" tabindex="-1" data-tab="aba-evolucao">EVOLUÇÃO</button>
+</div>
+
+<section class="pokemon-tabpanel" id="aba-atributos" role="tabpanel" aria-labelledby="tab-atributos" style="--t1: {{ especie.tipo_primario|tipo_cor }}">
+  {% for atributo in atributos %}
+  <div class="pokemon-attr">
+    <h3>{{ atributo.nome }}</h3>
+    <strong class="pokemon-attr__value">{{ atributo.valor }}</strong>
+    <span class="pokemon-hero__bar pokemon-attr__bar" role="img" aria-label="{{ atributo.nome }}: {{ atributo.percentual }}% do máximo teórico neste nível"><span style="--p: {{ atributo.percentual }}%"></span></span>
+    <span class="pokemon-attr__meta">B {{ atributo.base }} · IV {{ atributo.iv }} <span class="iv-rarity iv-rarity--{{ atributo.raridade_iv }}">{{ atributo.raridade_iv_label }}</span></span>
+  </div>
+  {% endfor %}
+  <p class="pokemon-detail__note">Valores atuais no nível {{ captura.nivel }}. B = atributo base da espécie, IV = valor individual (0 a 31). A barra compara com o máximo possível neste nível.</p>
+</section>
+
+<section class="pokemon-tabpanel" id="aba-golpes" role="tabpanel" aria-labelledby="tab-golpes" hidden>
+  {% if golpes %}
+  <div class="pokemon-moves">
+    {% for golpe in golpes %}
+    <div class="pokemon-move" style="--tc: {{ golpe.tipo|tipo_cor }}">
+      <h3>{{ golpe.nome|nome_golpe }}</h3>
+      <p>{% include 'pokedex/_type_chip.html' with tipo=golpe.tipo %}<span>{{ golpe.categoria_label }}</span><span>PODER {{ golpe.poder|default:'—' }}</span><span>PREC. {% if golpe.precisao %}{{ golpe.precisao }}%{% else %}—{% endif %}</span><span>PP {{ golpe.pp }}</span></p>
     </div>
-    <div class="pokemon-detail__identity-body">
-      <span class="eyebrow">ESPÉCIE</span>
-      <h2>{{ captura.especie.nome }}</h2>
-      <div class="pokemon-detail__tags">
-        <span class="rarity rarity--{{ captura.especie.raridade|slugify }}">{{ captura.especie.get_raridade_display }}</span>
-        <span class="pokemon-detail__type">{{ captura.especie.tipo_primario|title }}</span>
-        {% if captura.especie.tipo_secundario %}<span class="pokemon-detail__type">{{ captura.especie.tipo_secundario|title }}</span>{% endif %}
+    {% endfor %}
+  </div>
+  <p class="pokemon-detail__note">Os golpes que ele usa na batalha (os mais recentes que aprendeu até o nível atual).</p>
+  {% else %}
+  <p class="pokemon-detail__note">Nenhum golpe equipado (os golpes ainda não foram importados para esta espécie).</p>
+  {% endif %}
+</section>
+
+<section class="pokemon-tabpanel" id="aba-evolucao" role="tabpanel" aria-labelledby="tab-evolucao" hidden>
+  <div class="pokemon-chain">
+    {% for forma in formas_anteriores %}
+    <div class="pokemon-chain__step">{% if forma.sprite %}<img src="{{ forma.sprite }}" alt="" loading="lazy">{% endif %}<b>{{ forma.nome }}</b><small>forma anterior</small></div>
+    <span class="pokemon-chain__arrow" aria-hidden="true">→</span>
+    {% endfor %}
+    <div class="pokemon-chain__step is-now">{% if especie.sprite %}<img src="{{ especie.sprite }}" alt="" loading="lazy">{% endif %}<b>{{ especie.nome }}</b><small>VOCÊ ESTÁ AQUI</small></div>
+    {% if evolucoes %}<span class="pokemon-chain__arrow" aria-hidden="true">→</span>{% endif %}
+    {% if evolucoes %}
+    <div class="pokemon-chain__next">
+      <span class="eyebrow">PRÓXIMA EVOLUÇÃO</span>
+      {% for opcao in evolucoes %}
+      <div class="pokemon-chain__step{% if not opcao.faltam %} is-ready{% endif %}">
+        {% if opcao.especie.sprite %}<img src="{{ opcao.especie.sprite }}" alt="" loading="lazy">{% endif %}
+        <b>{{ opcao.especie.nome }}</b>
+        <small>Nv. {{ opcao.nivel }}{% if opcao.faltam %} · faltam {{ opcao.faltam }} níveis{% else %} · pronto para evoluir{% endif %}</small>
+        {% if opcao.alternativa %}<small>Nos jogos: {{ opcao.gatilho_original }}. Aqui: por nível.</small>{% endif %}
       </div>
-      <dl class="pokemon-detail__facts">
-        <div><dt>Nível</dt><dd>{{ captura.nivel }}</dd></div>
-        <div><dt>Capturado em</dt><dd>{{ captura.data_captura|date:'d/m/Y' }}</dd></div>
-        <div><dt>Apelido</dt><dd>{{ captura.apelido|default:'Sem apelido' }}</dd></div>
-        {% if captura.evolucoes %}<div><dt>Evoluções</dt><dd>{{ captura.evolucoes }}</dd></div>{% endif %}
-      </dl>
-      <div class="pokemon-detail__evolutions">
-        <span class="eyebrow">PRÓXIMA EVOLUÇÃO</span>
-        {% for opcao in evolucoes %}
-        <div class="evolution-option{% if not opcao.faltam %} is-ready{% endif %}">
-          {% if opcao.especie.sprite %}<img src="{{ opcao.especie.sprite }}" alt="" loading="lazy">{% endif %}
-          <div>
-            <strong>{{ opcao.especie.nome }}</strong>
-            <span>Nv. {{ opcao.nivel }}{% if opcao.faltam %} · faltam {{ opcao.faltam }} níveis{% else %} · pronto para evoluir{% endif %}</span>
-            {% if opcao.alternativa %}<small>Nos jogos: {{ opcao.gatilho_original }}. Aqui: por nível.</small>{% endif %}
-          </div>
-        </div>
-        {% empty %}
-        <p class="pokemon-detail__note">Esta espécie não evolui (ou as evoluções ainda não foram importadas).</p>
-        {% endfor %}
-        {% if evolucoes|length > 1 %}<p class="pokemon-detail__note">Várias evoluções no mesmo nível: a forma depende deste pokémon em particular.</p>{% endif %}
-      </div>
-    </div>
-  </section>
-  <section class="pixel-panel pokemon-detail__stats" aria-labelledby="stats-title">
-    <div class="pokemon-detail__stats-heading"><div><span class="eyebrow">DESEMPENHO</span><h2 id="stats-title">Atributos</h2></div><span class="pokemon-detail__level">NV. {{ captura.nivel }}</span></div>
-    <p class="pokemon-detail__legend"><span>BASE</span><span>IV</span><span>ATUAL</span></p>
-    <div class="pokemon-detail__stat-list">
-      {% for atributo in atributos %}
-      <article class="pokemon-stat">
-        <div class="pokemon-stat__heading"><h3>{{ atributo.nome }}</h3><strong>{{ atributo.valor }}</strong></div>
-        <div class="pokemon-stat__bar" role="img" aria-label="{{ atributo.nome }}: {{ atributo.percentual }}% do máximo teórico neste nível"><span style="--stat-progress: {{ atributo.percentual }}%"></span></div>
-        <div class="pokemon-stat__values"><span>{{ atributo.base }}</span><span class="pokemon-stat__iv"><strong>+{{ atributo.iv }}</strong><span class="iv-rarity iv-rarity--{{ atributo.raridade_iv }}">{{ atributo.raridade_iv_label }}</span></span><span>{{ atributo.valor }}</span></div>
-      </article>
       {% endfor %}
     </div>
-    <p class="pokemon-detail__note">Atributos atuais calculados pelo nível e pelos IVs individuais deste Pokémon.</p>
-  </section>
-</div>
+    {% endif %}
+  </div>
+  {% if not evolucoes %}<p class="pokemon-detail__note">Esta espécie não evolui (ou as evoluções ainda não foram importadas).</p>{% endif %}
+  {% if evolucoes|length > 1 %}<p class="pokemon-detail__note">Várias evoluções no mesmo nível: a forma depende deste pokémon em particular.</p>{% endif %}
+</section>
+{% endwith %}
 {% with evolution_name=captura.apelido %}{% include '_evolution_moment.html' %}{% endwith %}
 {% endblock %}

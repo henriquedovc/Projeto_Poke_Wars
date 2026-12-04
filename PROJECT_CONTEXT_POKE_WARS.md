@@ -282,3 +282,25 @@ Django docs (tutorial, Models/QuerySet, Authentication, management commands, tes
 **2026-12-04 · GIFs animados dos Pokémon**
 - `EspeciePokemon.gif_frente_url` / `gif_costas_url` (Showdown, via PokeAPI) + comando `popular_gifs` (o usuário roda). Migração `pokedex/0012`. Templates/JS usam as properties `sprite` (GIF ou PNG) e `sprite_costas` (lado do jogador na batalha; cai no de frente espelhado). Sem GIF = PNG de sempre.
 - CSS no fim do `motion.css`: GIF em `scale-down` (tamanhos variados) e em 2x via `zoom` na batalha/detalhe/captura/cards; GIF de costas não é espelhado. `asset_v` = `2026-12-04-gifs-animados`. 315 testes (`pokedex/test_sprites.py`).
+
+**2026-12-04 · Pokémon centralizados nas elipses da batalha**
+- As elipses saíram do fundo da `.battle-arena` (battle/theme-retro/theme-dark) e viraram `.battle-sprite::before`, com o centro na base da imagem (`object-position: 50% 100%`); cores por tema em `--platform-fill`/`--platform-ring`. PNG desce 10% (margem do sprite). `asset_v` = `2026-12-04-elipses-batalha`. 315 testes OK.
+
+**2026-12-04 · Cutscene de 10 s na auto-batalha**
+- Depois do POST da rodada (resumo) e do botão AUTO (tela de batalha), toca uma cutscene genérica de 10 s por encontro (`static/js/auto-cutscene.js` + `static/css/auto-cutscene.css`, include `battles/_auto_cutscene.html`): barra "Batalhando...", palco alternando silhuetas no campo / pokébola com cores de tipos / mini mapa com "!", caixa de texto GBA com frases e sons; resultado (Vitória/Derrota/Captura/Fugiu) no fim. Sem pular; página `inert` enquanto toca.
+- Só visual: o resultado já está salvo; a view marca a sessão (`_queue_auto_cutscene`) e o primeiro GET consome (`_pop_auto_cutscene`), então recarregar não repete. `battle-fx.js` espera `AutoCutscene.finished()`. Menos movimento = 10 s parados. `asset_v` = `2026-12-04-auto-cutscene`. 318 testes.
+
+**2026-12-04 · Cartas colecionáveis + ficha com abas + fonte Tiny5**
+- Escolha do usuário (prévias em https://claude.ai/artifact/3M84CzSce8zs8DcvMF8L1D): cards "2" (carta colecionável), ficha "B" (hero + abas) e fonte "F2".
+- Fonte pixel trocada de Pixelify Sans para Tiny5 (`theme-retro.css`, mesmo nome 'PW Pixel', size-adjust 150%): o 5 parecia 8/S e o C parecia O.
+- Pokédex e Meus Pokémon: `.tcg-card` (moldura/brilho pela raridade, holográfico em épico+, inclinação 3D no mouse, HP/ATQ/DEF/VEL, estrelas de IV, desmaiado em cinza). Números em `_dados_da_carta` (views) e `EspeciePokemon.total_base`.
+- Ficha: sprite grande na cor do tipo + abas Atributos / Golpes (golpes equipados) / Evolução (formas anteriores via `_formas_anteriores` + próximas). Tipos com cor oficial e nome em português (`pokedex/templatetags/pokemon_ui.py`, include `_type_chip.html`, também na batalha). Corrigido o "Mítico" invisível no escuro.
+- CSS `static/css/poke-cards.css` (depois do theme-dark), JS `static/js/poke-cards.js` (delegação). Inclinação suavizada (máx. 4°, perspectiva por carta, caixa medida sem inclinação: na Pokédex a perspectiva da grade gigante distorcia as cartas). `asset_v` = `2026-12-04-cartas-tilt-suave`. 325 testes (`pokedex/test_cards.py`).
+
+**2026-12-04 · Cena em pixel art no Centro**
+- `/centro-pokemon/` ganhou uma cena grande em pixel art original (sala, balcão, máquina de cura, médica de cabelo índigo): SVG gerado de mapas de texto em `pokedex/templatetags/heal_center_art.py` (include `pokedex/_heal_center_scene.html`), cores em `static/css/heal-center.css` (paleta de noite no escuro; celular 4:3/1:1 com corte).
+- Ao curar: `heal_view` grava `heal_scene` na sessão e o 1º GET consome; `static/js/heal-center.js` põe as pokébolas uma a uma, pisca com jingle próprio e a médica se despede. Só visual; 2º clique barrado no JS (id do pokémon agora em input hidden) e no servidor como antes. Menos movimento = sem piscar. `asset_v` = `2026-12-04-centro-cena`. 329 testes.
+
+**2026-12-04 · Navbar de vidro que recolhe**
+- Cabeçalho fixo em todas as telas, semitransparente com blur (`--night` a 88% no claro / 82% no escuro). Rolando além da altura dele, fica só a logo numa pílula; mouse sobre a logo, Tab do teclado ou 1º toque na logo (celular) reabre. Classes `nav-collapsed`/`nav-peek` no `<html>` (`static/js/nav.js`, CSS no `motion.css`). `asset_v` = `2026-12-04-navbar-vidro`. 329 testes.
+- Extras (pedido "todos"): hambúrguer + gaveta no celular (cabeçalho 178 → 68 px; Jogar vira sanfona); menu de perfil (avatar com inicial: Olá, Tema, Som, Sair; reusa `[data-nav-menu]`, ids `#theme-toggle`/`#sound-toggle` mantidos e site.js/theme.js trocam só `[data-sound-icon]`/`[data-sound-state]`/`[data-theme-label]`); moedas animadas entre páginas (último saldo no sessionStorage, "+N/-N"); link "Pular para o conteúdo" (`main#conteudo`); barra de progresso de leitura (`--nav-progress` no `<html>`). `asset_v` = `2026-12-04-navbar-extras2`. 329 testes.

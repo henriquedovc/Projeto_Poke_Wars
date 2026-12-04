@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block titulo %}Resumo da auto-batalha • Pokemon Battle{% endblock %}
+{% block titulo %}Resumo da auto-batalha • Poke Wars{% endblock %}
 {% block conteudo %}
 <section class="page-heading">
   <div>
@@ -62,4 +62,5 @@
   <a class="pixel-btn pixel-btn--blue" href="{% url 'team' %}">EQUIPE</a>
   {% if totals.lost %}<a class="pixel-btn pixel-btn--secondary" href="{% url 'pokemon_center' %}">CENTRO POKÉMON</a>{% endif %}
 </div>
+{% include 'battles/_auto_cutscene.html' %}
 {% endblock %}

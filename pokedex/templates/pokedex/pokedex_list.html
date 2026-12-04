@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
-{% block titulo %}Pokédex • Pokemon Battle{% endblock %}
+{% load pokemon_ui %}
+{% block titulo %}Pokédex • Poke Wars{% endblock %}
 {% block conteudo %}
 <section class="page-heading">
   <div><span class="eyebrow">EXPLORE O MUNDO</span><h1 class="page-title">Pokédex</h1><p class="page-subtitle">Cada encontro é o começo de uma nova história.</p></div>
@@ -14,7 +15,7 @@
     <label for="pokedex-type">TIPO</label>
     <select id="pokedex-type" name="tipo">
       <option value="">Todos os tipos</option>
-      {% for tipo in tipos %}<option value="{{ tipo }}"{% if filtros.tipo == tipo %} selected{% endif %}>{{ tipo|title }}</option>{% endfor %}
+      {% for tipo in tipos %}<option value="{{ tipo }}"{% if filtros.tipo == tipo %} selected{% endif %}>{{ tipo|tipo_pt }}</option>{% endfor %}
     </select>
   </div>
   <div class="collection-filters__field">
@@ -28,11 +29,17 @@
   {% if filtros.q or filtros.tipo or filtros.raridade %}<a class="filter-clear" href="{% url 'pokedex_list' %}">LIMPAR</a>{% endif %}
 </form>
 <p class="filter-summary" role="status">{{ pokemons|length }} de {{ total_pokemons }} espécies</p>
-<div class="collection-grid">
+{# Carta colecionável (CSS em static/css/poke-cards.css; inclinação 3D em static/js/poke-cards.js). #}
+<div class="collection-grid tcg-grid">
   {% for pokemon in pokemons %}
-  <article class="poke-card poke-card--{{ pokemon.raridade|default:'comum'|slugify }}">
-    <div class="poke-card__visual">{% if pokemon.sprite %}<img src="{{ pokemon.sprite }}" alt="Sprite de {{ pokemon.nome }}" loading="lazy">{% else %}<span aria-hidden="true">◉</span>{% endif %}</div>
-    <div class="poke-card__body"><span class="poke-card__number">#{{ pokemon.pokeapi_id|stringformat:'03d' }}</span><h2 class="poke-card__name">{{ pokemon.nome }}</h2><div class="poke-card__meta"><span class="rarity rarity--{{ pokemon.raridade|default:'comum'|slugify }}">{{ pokemon.raridade|default:'Comum' }}</span></div></div>
+  <article class="tcg-card tcg-card--{{ pokemon.raridade|default:'comum'|slugify }}" style="--t1: {{ pokemon.tipo_primario|tipo_cor }}; --t2: {{ pokemon.tipo_secundario|default:pokemon.tipo_primario|tipo_cor }}">
+    <div class="tcg-card__inner">
+      <div class="tcg-card__head"><h2 class="tcg-card__name">{{ pokemon.nome }}</h2><span class="tcg-card__hp">#{{ pokemon.pokeapi_id|stringformat:'03d' }}</span></div>
+      <div class="tcg-card__art">{% if pokemon.sprite %}<img src="{{ pokemon.sprite }}" alt="Sprite de {{ pokemon.nome }}" loading="lazy">{% else %}<span aria-hidden="true">◉</span>{% endif %}</div>
+      <div class="tcg-card__strip"><span class="tcg-card__types">{% include 'pokedex/_type_chip.html' with tipo=pokemon.tipo_primario %}{% if pokemon.tipo_secundario %}{% include 'pokedex/_type_chip.html' with tipo=pokemon.tipo_secundario %}{% endif %}</span></div>
+      <div class="tcg-card__stats"><div><small>HP</small>{{ pokemon.hp_base }}</div><div><small>ATQ</small>{{ pokemon.ataque_base }}</div><div><small>VEL</small>{{ pokemon.velocidade_base }}</div></div>
+      <div class="tcg-card__foot"><span class="tcg-card__gem">{{ pokemon.get_raridade_display }}</span><span title="Soma dos atributos base">{{ pokemon.total_base }} TOTAL</span></div>
+    </div>
   </article>
   {% empty %}
   <div class="pixel-panel empty-state"><div class="empty-state__icon">◉</div><h2>Nenhuma espécie encontrada</h2><p>Volte depois para descobrir novos Pokémon.</p></div>

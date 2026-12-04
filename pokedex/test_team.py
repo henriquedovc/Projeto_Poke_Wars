@@ -220,6 +220,44 @@ class TeamViewTests(TeamTestBase):
         self.assertTrue(a.desmaiado)
 
 
+class HealSceneTests(TeamTestBase):
+    """Cena do Centro: a animação só é pedida no 1º GET depois de uma cura que deu certo."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.perfil.usuario)
+
+    def test_cena_aparece_parada(self):
+        pagina = self.client.get(reverse('pokemon_center'))
+        self.assertContains(pagina, 'data-heal-scene')
+        self.assertContains(pagina, 'data-heal-count="0"')
+        self.assertContains(pagina, 'class="heal-scene__art"')
+
+    def test_cura_pede_animacao_uma_vez(self):
+        a, b = self.novo(), self.novo()
+        faint(a)
+        faint(b)
+        pagina = self.client.post(reverse('pokemon_center_heal'), follow=True)   # cura os 2
+        self.assertContains(pagina, 'data-heal-count="2"')
+        pagina = self.client.get(reverse('pokemon_center'))   # recarregar não repete
+        self.assertContains(pagina, 'data-heal-count="0"')
+
+    def test_id_vai_em_input_hidden(self):
+        """O id vai num input hidden: o JS desliga o botão e o POST não pode virar 'curar todos'."""
+        a = self.novo()
+        faint(a)
+        pagina = self.client.get(reverse('pokemon_center'))
+        self.assertContains(pagina, f'<input type="hidden" name="pokemon" value="{a.pk}">', html=True)
+
+    def test_cura_recusada_nao_anima(self):
+        a = self.novo()
+        faint(a)
+        self.perfil.moedas = 0
+        self.perfil.save(update_fields=['moedas'])
+        pagina = self.client.post(reverse('pokemon_center_heal'), {'pokemon': a.pk}, follow=True)
+        self.assertContains(pagina, 'data-heal-count="0"')
+
+
 class AutoSelectTeamTests(TeamTestBase):
     """Fase 6: AUTO-SELECIONAR monta a equipe com os 6 não desmaiados de maior soma de status."""
 

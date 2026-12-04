@@ -393,7 +393,13 @@
       || cryPlaying()
       || (audioContext && audioContext.state === 'running' && suspenseTimer)
     ));
-    toggle.textContent = active ? '♫' : '♪̸';
+    // Logado, o botão fica no menu de perfil (base.html) com ícone + texto separados:
+    // troca só o ícone [data-sound-icon] e o estado [data-sound-state]. Deslogado, o botão é só o ícone.
+    const icon = toggle.querySelector('[data-sound-icon]');
+    if (icon) icon.textContent = active ? '♫' : '♪̸';
+    else toggle.textContent = active ? '♫' : '♪̸';
+    const state = toggle.querySelector('[data-sound-state]');
+    if (state) state.textContent = active ? 'Ligado' : 'Desligado';
     toggle.setAttribute('aria-label', active ? 'Silenciar música e efeitos sonoros' : 'Ativar música e efeitos sonoros');
     toggle.setAttribute('aria-pressed', String(active));
     toggle.title = active ? 'Silenciar som' : 'Ativar som';

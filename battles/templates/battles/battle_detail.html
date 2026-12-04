@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load shop_art %}
 {% block titulo %}Batalha • {{ mine.name }} x {{ opponent.name }}{% endblock %}
 {% block conteudo %}
 <section class="page-heading">
@@ -24,7 +25,7 @@
   <div class="battle-side battle-side--opponent{% if opponent.fainted %} is-fainted{% endif %}{% if battle.status == 'captured' %} is-caught{% endif %}" data-side="opponent">
     <div class="battle-card">
       <div class="battle-card__title"><strong>{{ opponent.name }}</strong><span>NV. {{ opponent.level }}</span></div>
-      <div class="battle-card__types">{% for t in opponent.types %}<span class="pokemon-detail__type">{{ t|title }}</span>{% endfor %}<span class="rarity rarity--{{ opponent.species.raridade }}" title="Raridade da espécie">{{ opponent.species.get_raridade_display }}</span>{% if not is_pvp %}<span class="rarity rarity--{{ wild_iv_rarity }}" title="Raridade dos IVs deste selvagem">IV {{ wild_iv_rarity_label }}</span>{% endif %}</div>
+      <div class="battle-card__types">{% for t in opponent.types %}{% include 'pokedex/_type_chip.html' with tipo=t %}{% endfor %}<span class="rarity rarity--{{ opponent.species.raridade }}" title="Raridade da espécie">{{ opponent.species.get_raridade_display }}</span>{% if not is_pvp %}<span class="rarity rarity--{{ wild_iv_rarity }}" title="Raridade dos IVs deste selvagem">IV {{ wild_iv_rarity_label }}</span>{% endif %}</div>
       {% if is_pvp %}<div class="pvp-foe-balls" aria-label="Pokémon do oponente">{% for up in foe_balls %}<span class="pvp-foe-balls__ball{% if not up %} is-out{% endif %}" title="{% if up %}De pé{% else %}Desmaiado{% endif %}"></span>{% endfor %}</div>{% endif %}
       <div class="battle-card__effects">{% if opponent.status %}<span class="status-chip status-chip--{{ opponent.status }}">{{ opponent.status_label }}</span>{% endif %}{% for chip in opponent.volatile %}<span class="volatile-chip">{{ chip }}</span>{% endfor %}{% for stage in opponent.stages %}<span class="stage-chip{% if stage.value < 0 %} stage-chip--down{% endif %}">{{ stage.label }} {{ stage.value|stringformat:"+d" }}</span>{% endfor %}</div>
       <div class="battle-hp" role="img" aria-label="HP do {% if is_pvp %}oponente{% else %}selvagem{% endif %}: {{ opponent.current_hp }} de {{ opponent.max_hp }}">
@@ -39,7 +40,7 @@
     <div class="battle-sprite battle-sprite--back"><span class="battle-fx" aria-hidden="true"></span>{% if mine.species.sprite_costas %}<img src="{{ mine.species.sprite_costas }}" alt="{{ mine.species.nome }}">{% endif %}</div>
     <div class="battle-card">
       <div class="battle-card__title"><strong>{{ mine.name }}</strong><span>NV. {{ mine.level }}</span></div>
-      <div class="battle-card__types">{% for t in mine.types %}<span class="pokemon-detail__type">{{ t|title }}</span>{% endfor %}</div>
+      <div class="battle-card__types">{% for t in mine.types %}{% include 'pokedex/_type_chip.html' with tipo=t %}{% endfor %}</div>
       <div class="battle-card__effects">{% if mine.status %}<span class="status-chip status-chip--{{ mine.status }}">{{ mine.status_label }}</span>{% endif %}{% for chip in mine.volatile %}<span class="volatile-chip">{{ chip }}</span>{% endfor %}{% for stage in mine.stages %}<span class="stage-chip{% if stage.value < 0 %} stage-chip--down{% endif %}">{{ stage.label }} {{ stage.value|stringformat:"+d" }}</span>{% endfor %}</div>
       <div class="battle-hp" role="img" aria-label="Seu HP: {{ mine.current_hp }} de {{ mine.max_hp }}">
         <span class="battle-hp__label">HP</span>
@@ -155,7 +156,7 @@
     {% csrf_token %}
     {% for ball in balls %}
       <button class="battle-ball" type="submit" name="item" value="{{ ball.item.pk }}">
-        <span class="shop-card__icon shop-icon--pokebola shop-icon--{{ ball.item.rarity }} battle-ball__icon" aria-hidden="true"></span>
+        {% item_icon 'pokebola' ball.item.rarity 'battle-ball__icon' %}{# ícone da loja (shop_art.py), tamanho em .battle-ball .item-icon no shop.css #}
         <strong>{{ ball.item.name }}</strong>
         <span>Chance {{ ball.chance }} · você tem {{ ball.quantity }}</span>
       </button>
@@ -213,4 +214,5 @@
 {% endif %}
 {{ turn_animation|json_script:"battle-turn-animation" }}
 {% include '_evolution_moment.html' %}
+{% include 'battles/_auto_cutscene.html' %}
 {% endblock %}

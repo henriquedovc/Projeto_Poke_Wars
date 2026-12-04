@@ -1,0 +1,268 @@
+/* ⚠ Mudou este arquivo? Troque o valor de asset_v no começo de templates/base.html (senão o navegador usa a versão antiga do cache). */
+/*
+ * Cena em pixel art do Centro (/centro-pokemon/).
+ * O SVG sai de pokedex/templatetags/heal_center_art.py (só classes hc-*, nenhuma cor lá);
+ * as cores ficam aqui em variáveis --hc-*, com outra paleta no modo escuro (noite na janela,
+ * luz das luminárias mais forte). A animação da cura é ligada pelo static/js/heal-center.js:
+ *   .is-receiving  -> enviou o formulário, esperando o servidor
+ *   .hc-ball.is-in -> pokébola colocada na vaga
+ *   .is-healing    -> máquina piscando (pokébolas + bandeja + monitor)
+ *   .is-done       -> estrelinhas; .is-bowing -> a médica se despede (inclina)
+ * ⚠ Movimento: tudo que mexe sozinho fica dentro de @media (prefers-reduced-motion: no-preference).
+ *   Com "menos movimento" as pokébolas aparecem e a bandeja acende, mas nada pisca nem anda.
+ * ⚠ Carregado depois do theme-dark.css (tem as próprias regras de escuro).
+ */
+
+/* ---------- paleta (modo claro, retrô GBA) ---------- */
+.heal-scene {
+  --hc-o: #2d3a48;
+  --hc-w: #ffffff;
+  --hc-r: #db5149;
+  --hc-rd: #ad3437;
+  --hc-ceil: #c9d6c3;
+  --hc-trim: #8fa58e;
+  --hc-wall: #f3ead2;
+  --hc-wall2: #eebfb5;
+  --hc-wall2-line: #dca69b;
+  --hc-base: #b55a52;
+  --hc-floor: #dfe8d6;
+  --hc-floor2: #c9d8c1;
+  --hc-sky: #9fd8f0;
+  --hc-cloud: #ffffff;
+  --hc-sun: #f8c838;
+  --hc-star: transparent;      /* estrelas só aparecem de noite (escuro) */
+  --hc-frame: #fbfaf3;
+  --hc-wood: #b07a4a;
+  --hc-curtain: #6fb7a8;
+  --hc-curtain2: #4f9283;
+  --hc-pot: #c0643c;
+  --hc-potrim: #e08a5c;
+  --hc-leaf: #6cbc58;
+  --hc-leaf2: #3f7f3d;
+  --hc-plate: #fbfaf3;
+  --hc-board: #d9b98a;
+  --hc-lamp: #4f9fc2;
+  --hc-bulb: #fff3b0;
+  --hc-glow: #fff3b0;
+  --hc-glow-alpha: .14;
+  --hc-skin: #f2c29a;
+  --hc-skin2: #d99c74;
+  --hc-blush: #f2949a;
+  --hc-mouth: #b84a4a;
+  --hc-hair: #4650a8;
+  --hc-hair2: #2f3678;
+  --hc-band: #2aa198;
+  --hc-scrub: #7ad0b3;
+  --hc-steth: #f8c838;
+  --hc-metal: #6b7785;
+  --hc-mach: #e9eef2;
+  --hc-machdark: #6b7785;
+  --hc-slot: #3b4652;
+  --hc-screen: #1f5f6e;
+  --hc-screen2: #2f6f86;
+  --hc-pulse: #7cf0a0;
+  --hc-led-g: #4fd08a;
+  --hc-led-r: #db5149;
+  --hc-tray: #fff6a8;
+  --hc-ctop: #fbfaf3;
+  --hc-cfront: #f0e6cc;
+  --hc-cstripe: #db5149;
+  --hc-ckick: #b55a52;
+  --hc-bench: #4f9fc2;
+  --hc-bench2: #3b7fa0;
+  --hc-shadow: rgb(45 58 72 / 18%);
+  --hc-spark: #f8c838;
+}
+
+/* ---------- modo escuro: o mesmo centro, de noite ---------- */
+[data-theme="dark"] .heal-scene {
+  --hc-o: #0b0f15;
+  --hc-ceil: #1d2433;
+  --hc-trim: #3a4760;
+  --hc-wall: #2b3346;
+  --hc-wall2: #3b2f46;
+  --hc-wall2-line: #4a3b57;
+  --hc-base: #5a3045;
+  --hc-floor: #222a38;
+  --hc-floor2: #1b2230;
+  --hc-sky: #1a2350;
+  --hc-cloud: transparent;
+  --hc-sun: #e8e4c9;          /* vira lua */
+  --hc-star: #fff7c0;
+  --hc-frame: #8f9bb0;
+  --hc-wood: #6d4e36;
+  --hc-curtain: #2f6f66;
+  --hc-curtain2: #22524b;
+  --hc-pot: #8a4a30;
+  --hc-potrim: #a8603f;
+  --hc-leaf: #3f8f4a;
+  --hc-leaf2: #275c30;
+  --hc-plate: #d9d2bd;
+  --hc-board: #6d5a40;
+  --hc-glow-alpha: .22;
+  --hc-mach: #b9c3cf;
+  --hc-ctop: #c8cdd6;
+  --hc-cfront: #8f8a7c;
+  --hc-ckick: #5a3045;
+  --hc-bench: #35708c;
+  --hc-bench2: #285670;
+  --hc-shadow: rgb(0 0 0 / 30%);
+}
+
+/* letra do mapa -> cor (ver PALETA em heal_center_art.py) */
+.hc-o { fill: var(--hc-o); }
+.hc-w { fill: var(--hc-w); }
+.hc-r { fill: var(--hc-r); }
+.hc-rd { fill: var(--hc-rd); }
+.hc-ceil { fill: var(--hc-ceil); }
+.hc-trim { fill: var(--hc-trim); }
+.hc-wall { fill: var(--hc-wall); }
+.hc-wall2 { fill: var(--hc-wall2); }
+.hc-wall2-line { fill: var(--hc-wall2-line); }
+.hc-base { fill: var(--hc-base); }
+.hc-floor { fill: var(--hc-floor); }
+.hc-floor2 { fill: var(--hc-floor2); }
+.hc-sky { fill: var(--hc-sky); }
+.hc-cloud { fill: var(--hc-cloud); }
+.hc-sun { fill: var(--hc-sun); }
+.hc-star { fill: var(--hc-star); }
+.hc-frame { fill: var(--hc-frame); }
+.hc-wood { fill: var(--hc-wood); }
+.hc-curtain { fill: var(--hc-curtain); }
+.hc-curtain2 { fill: var(--hc-curtain2); }
+.hc-pot { fill: var(--hc-pot); }
+.hc-potrim { fill: var(--hc-potrim); }
+.hc-leaf { fill: var(--hc-leaf); }
+.hc-leaf2 { fill: var(--hc-leaf2); }
+.hc-plate { fill: var(--hc-plate); }
+.hc-board { fill: var(--hc-board); }
+.hc-lamp { fill: var(--hc-lamp); }
+.hc-bulb { fill: var(--hc-bulb); }
+.hc-glow { fill: var(--hc-glow); opacity: var(--hc-glow-alpha); }
+.hc-skin { fill: var(--hc-skin); }
+.hc-skin2 { fill: var(--hc-skin2); }
+.hc-blush { fill: var(--hc-blush); }
+.hc-mouth { fill: var(--hc-mouth); }
+.hc-hair { fill: var(--hc-hair); }
+.hc-hair2 { fill: var(--hc-hair2); }
+.hc-band { fill: var(--hc-band); }
+.hc-scrub { fill: var(--hc-scrub); }
+.hc-steth { fill: var(--hc-steth); }
+.hc-metal { fill: var(--hc-metal); }
+.hc-mach { fill: var(--hc-mach); }
+.hc-machdark { fill: var(--hc-machdark); }
+.hc-slot { fill: var(--hc-slot); }
+.hc-screen { fill: var(--hc-screen); }
+.hc-screen2 { fill: var(--hc-screen2); }
+.hc-pulse { fill: var(--hc-pulse); }
+.hc-led-g { fill: var(--hc-led-g); }
+.hc-led-r { fill: var(--hc-led-r); }
+.hc-ctop { fill: var(--hc-ctop); }
+.hc-cfront { fill: var(--hc-cfront); }
+.hc-cstripe { fill: var(--hc-cstripe); }
+.hc-ckick { fill: var(--hc-ckick); }
+.hc-bench { fill: var(--hc-bench); }
+.hc-bench2 { fill: var(--hc-bench2); }
+.hc-shadow { fill: var(--hc-shadow); }
+.hc-spark { fill: var(--hc-spark); }
+
+/* ---------- moldura: quase a tela toda ---------- */
+.heal-scene {
+  position: relative;
+  margin: 0 0 34px;
+  border: 4px solid var(--line);
+  box-shadow: 7px 7px 0 var(--shadow);
+  background: var(--hc-wall);
+  overflow: hidden;
+}
+.heal-scene__art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  /* tela baixa: corta um pouco do teto/piso em vez de sair da tela (slice no SVG) */
+  max-height: calc(100vh - 150px);
+  min-height: 260px;
+  image-rendering: pixelated;
+}
+
+/* caixa de texto estilo GBA, por cima da parte de baixo da cena */
+.heal-scene__box {
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  bottom: 4%;
+  min-height: 2.9em;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 4px solid var(--line);
+  box-shadow: inset 0 0 0 3px var(--paper-deep);
+  font-family: var(--font-pixel);
+  font-size: clamp(10px, 1.4vw, 15px);
+  line-height: 1.7;
+}
+/* setinha piscando no canto (como nas caixas de diálogo dos jogos portáteis) */
+.heal-scene__box::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  border: 6px solid transparent;
+  border-top: 7px solid var(--red);
+  border-bottom: 0;
+}
+
+/* ---------- estados ---------- */
+.hc-ball { opacity: 0; }
+.hc-ball.is-in { opacity: 1; }
+.hc-tray-light { fill: var(--hc-tray); opacity: 0; }
+.is-healing .hc-tray-light { opacity: .35; }
+.hc-sparkles { opacity: 0; }
+.is-done .hc-sparkles { opacity: 1; }
+.hc-nurse { transition: transform .25s steps(2); }
+.is-bowing .hc-nurse { transform: translateY(2px); }
+.is-receiving .heal-scene__box { color: var(--ink-soft); }
+
+/* ---------- celular: cena mais alta (corta as laterais) e texto embaixo ---------- */
+@media (max-width: 700px) {
+  .heal-scene__art { aspect-ratio: 4 / 3; min-height: 0; }
+  .heal-scene__box {
+    position: static;
+    border-width: 4px 0 0;
+    box-shadow: none;
+    font-size: 11px;
+  }
+}
+/* celular estreito: quadrada, foca no balcão (corta janela e banco, fica a médica maior) */
+@media (max-width: 520px) {
+  .heal-scene__art { aspect-ratio: 1 / 1; }
+}
+
+/* ---------- movimento (só se a pessoa não pediu "menos movimento") ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* médica respirando + piscando (transform-box: o olho encolhe no próprio lugar) */
+  .hc-nurse { animation: hc-breathe 2.4s steps(1) infinite; }
+  .is-bowing .hc-nurse { animation: none; }
+  .hc-eye { transform-box: fill-box; transform-origin: center; animation: hc-blink 4.2s steps(1) infinite; }
+  /* batimento andando no monitor */
+  .hc-screen-line { animation: hc-pulse-walk 1.6s steps(4) infinite; }
+  .heal-scene__box::after { animation: hc-arrow 1s steps(1) infinite; }
+
+  /* pokébola caindo na vaga */
+  .hc-ball.is-in { animation: hc-ball-in .28s steps(3); }
+  /* máquina curando: tudo pisca junto */
+  .is-healing .hc-ball.is-in { animation: hc-ball-blink .36s steps(1) infinite; }
+  .is-healing .hc-tray-light { animation: hc-tray .36s steps(1) infinite; }
+  .is-healing .hc-screen-line { animation: hc-ball-blink .18s steps(1) infinite; }
+  .is-done .hc-sparkles { animation: hc-sparkle .5s steps(1) 3; }
+}
+
+@keyframes hc-breathe { 50% { transform: translateY(1px); } }
+@keyframes hc-blink { 0%, 94% { transform: scaleY(1); } 95%, 100% { transform: scaleY(.15); } }
+@keyframes hc-pulse-walk { from { transform: translateX(0); } to { transform: translateX(-2px); } }
+@keyframes hc-arrow { 50% { opacity: 0; } }
+@keyframes hc-ball-in { from { transform: translateY(-4px); opacity: 0; } }
+@keyframes hc-ball-blink { 50% { opacity: .25; } }
+@keyframes hc-tray { 50% { opacity: .05; } }
+@keyframes hc-sparkle { 50% { opacity: 0; } }

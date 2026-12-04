@@ -1,0 +1,12 @@
+{% load heal_center_art %}
+{% comment %}
+  Cena em pixel art do Centro (arte: pokedex/templatetags/heal_center_art.py,
+  cores: static/css/heal-center.css, animação: static/js/heal-center.js).
+  cura_animacao = quantos pokémon a última cura curou (0 = nada a animar). Vem da sessão e
+  só aparece no primeiro GET depois do POST (views._pop_heal_scene), então recarregar não repete.
+  ⚠ data-heal-scene, data-heal-count e data-heal-text são lidos pelo heal-center.js.
+{% endcomment %}
+<section class="heal-scene" data-heal-scene data-heal-count="{{ cura_animacao|default:0 }}" aria-label="Recepção do Centro">
+  {% heal_center_scene %}
+  <p class="heal-scene__box" data-heal-text role="status" aria-live="polite">{% if desmaiados %}Olá! Bem-vindo ao Centro. Quer que eu cuide dos seus Pokémon?{% else %}Olá! Seus Pokémon estão ótimos. Volte quando precisar!{% endif %}</p>
+</section>

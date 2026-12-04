@@ -1,4 +1,4 @@
-{% load static %}
+{% load static shop_art %}
 {% comment %}
   asset_v: versão dos CSS/JS. Troque o valor sempre que mudar um CSS ou JS, para o
   navegador baixar os arquivos novos em vez de usar os antigos do cache. A navegação
@@ -12,7 +12,7 @@
   ⚠ Segurança (CSP em core/settings.py -> SECURE_CSP): <script> escrito direto no HTML só roda
     com nonce="{{ csp_nonce }}", e onclick="..." nos elementos é bloqueado. JS novo vai num .js.
 {% endcomment %}
-{% with asset_v="2026-12-04-gifs-animados" %}
+{% with asset_v="2026-12-04-loja-vitrine" %}
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
@@ -20,10 +20,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1f5f6e">
   <meta name="asset-version" content="{{ asset_v }}">
-  <title>{% block titulo %}Pokemon Battle{% endblock %}</title>
+  <title>{% block titulo %}Poke Wars{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  {# Press Start 2P só no logo; Pixelify Sans e Atkinson Hyperlegible vêm do theme-retro.css #}
+  {# Press Start 2P só no logo; Tiny5 (fonte pixel) e Atkinson Hyperlegible vêm do theme-retro.css #}
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
   <script nonce="{{ csp_nonce }}">
     // Modo escuro salvo pelo botão do cabeçalho (static/js/theme.js). Roda antes do CSS para não piscar.
@@ -46,10 +46,15 @@
   <link rel="stylesheet" href="{% static 'css/starter.css' %}?v={{ asset_v }}">
   <link rel="stylesheet" href="{% static 'css/team.css' %}?v={{ asset_v }}">
   <link rel="stylesheet" href="{% static 'css/auto-battle.css' %}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{% static 'css/auto-cutscene.css' %}?v={{ asset_v }}">
   <link rel="stylesheet" href="{% static 'css/pvp.css' %}?v={{ asset_v }}">
   {# Visual Retrô GBA (padrão) e modo escuro: precisam ser os últimos CSS, porque sobrescrevem os outros #}
   <link rel="stylesheet" href="{% static 'css/theme-retro.css' %}?v={{ asset_v }}">
   <link rel="stylesheet" href="{% static 'css/theme-dark.css' %}?v={{ asset_v }}">
+  {# Cartas colecionáveis + ficha do Pokémon: depois do theme-dark (tem as próprias regras de escuro) #}
+  <link rel="stylesheet" href="{% static 'css/poke-cards.css' %}?v={{ asset_v }}">
+  {# Cena em pixel art do Centro: depois do theme-dark (tem a própria paleta de noite) #}
+  <link rel="stylesheet" href="{% static 'css/heal-center.css' %}?v={{ asset_v }}">
   {% comment %}Logo, menu Jogar e microanimações (hover, entrada de página). Vem depois dos temas porque
      tem regras para os dois (claro e [data-theme="dark"]). Tudo que mexe respeita prefers-reduced-motion.{% endcomment %}
   <link rel="stylesheet" href="{% static 'css/motion.css' %}?v={{ asset_v }}">
@@ -88,17 +93,27 @@
     </div>
     <div class="preloader__bottom"><span id="loading-status">0%</span><span class="preloader__meter" aria-hidden="true"><span class="preloader__meter-fill"></span></span></div>
   </div>
+  {# Pular para o conteúdo: escondido até receber o foco do Tab (CSS no motion.css). Fica fora do <header> porque a navegação parcial troca o HTML de dentro dele. #}
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
   <header class="site-header">
+    {# Barra de progresso de leitura: largura vem da variável --nav-progress (0 a 1) que o nav.js põe no <html> #}
+    <span class="nav-progress" aria-hidden="true"></span>
     {% comment %}
       nav = nome da URL da página atual (core/urls.py e urls.py de cada app). Usado para marcar o
       link ativo (aria-current) e o botão "Jogar" quando a página é uma das dele.
       ⚠ Página nova que pertence ao menu Jogar: acrescente o nome dela no "in" do botão abaixo.
       ⚠ O menu Jogar abre/fecha pelo static/js/nav.js (atributo data-open). Sem o JS ele não abre.
+      ⚠ Menu de perfil (Olá, tema, som, Sair) usa o MESMO componente [data-nav-menu] do Jogar.
+        Os ids #theme-toggle e #sound-toggle são procurados pelo theme.js e pelo site.js: não troque.
+        Logado eles ficam dentro do menu de perfil; deslogado continuam como botões quadrados.
+      ⚠ Celular (≤ 800 px): os links viram uma gaveta aberta pelo botão hambúrguer [data-nav-burger]
+        (nav.js põe data-drawer-open no .nav-inner). Sem JS a gaveta não abre.
     {% endcomment %}
     {% with nav=request.resolver_match.url_name|default:"" %}
     <nav class="nav-inner" aria-label="Navegação principal">
-      {# Logo: emblema SVG (pokébola com raio) + nome em duas linhas. Cores no motion.css (.brand*) #}
-      <a class="brand" href="{% url 'home' %}" aria-label="Pokémon Battle: página inicial">
+      {# Logo: emblema SVG (pokébola com raio) + nome "POKE / WARS" em duas linhas (nome do site desde 2026-12-04). Cores no motion.css (.brand*) #}
+      {# ⚠ As chaves 'pokemon-battle-*' do localStorage/sessionStorage (tema, som, moedas, intro) ficaram com o nome antigo de propósito: trocar apagaria as preferências salvas. #}
+      <a class="brand" href="{% url 'home' %}" aria-label="Poke Wars: página inicial">
         <svg class="brand__emblem" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
           <circle class="brand__ring" cx="24" cy="24" r="22.5"/>
           <g class="brand__ball">
@@ -110,9 +125,13 @@
           </g>
           <path class="brand__bolt" d="M33.5 3.5 26 16h5.2l-3.4 9.5L37.5 12h-5.6l3.6-8.5z"/>
         </svg>
-        <span class="brand__word" aria-hidden="true"><span class="brand__top">POKÉMON</span><span class="brand__main">BATTLE</span></span>
+        <span class="brand__word" aria-hidden="true"><span class="brand__top">POKE</span><span class="brand__main">WARS</span></span>
       </a>
-      <div class="nav-links">
+      {# Hambúrguer: só aparece no celular (motion.css). Fica antes dos links para o Tab ir dele direto para a gaveta. #}
+      <button class="nav-burger" type="button" data-nav-burger aria-expanded="false" aria-controls="nav-links" aria-label="Abrir menu de navegação">
+        <span class="nav-burger__bars" aria-hidden="true"><span></span><span></span><span></span></span>
+      </button>
+      <div class="nav-links" id="nav-links">
         <a href="{% url 'pokedex_list' %}"{% if nav == 'pokedex_list' %} aria-current="page"{% endif %}>Pokédex</a>
         {% if user.is_authenticated and not user.perfiljogador.inicial_escolhido %}
           <a href="{% url 'choose_starter' %}"{% if nav == 'choose_starter' %} aria-current="page"{% endif %}>Escolher inicial</a>
@@ -157,34 +176,65 @@
       </div>
       <div class="nav-actions">
         {% if user.is_authenticated %}
-          <span class="nav-user">Olá, {{ user.username }}</span>
-          <a class="nav-coins" href="{% url 'shop' %}" title="Suas moedas (clique para abrir a loja)"><span class="nav-coins__icon" aria-hidden="true"></span><span class="visually-hidden">Moedas: </span>{{ user.perfiljogador.moedas }}</a>
-          {% if active_lure %}<a class="nav-lure nav-lure--{{ active_lure.item.rarity }}" href="{% url 'shop' %}#shop-pokelure" title="{{ active_lure.item.name }} ativa: {{ active_lure.uses_left }} encontros restantes"><span class="nav-lure__icon" aria-hidden="true"></span><span class="visually-hidden">{{ active_lure.item.name }} ativa, encontros restantes: </span>{{ active_lure.uses_left }}</a>{% endif %}
-          <form method="post" action="{% url 'logout' %}">
-            {% csrf_token %}
-            <button class="pixel-btn pixel-btn--secondary" type="submit">Sair</button>
-          </form>
+          {# data-coins: o nav.js anima o número quando ele muda de uma página para outra (valor anterior no sessionStorage) #}
+          <a class="nav-coins" href="{% url 'shop' %}" title="Suas moedas (clique para abrir a loja)"><span class="nav-coins__icon" aria-hidden="true"></span><span class="visually-hidden">Moedas: </span><span class="nav-coins__value" data-coins="{{ user.perfiljogador.moedas }}">{{ user.perfiljogador.moedas }}</span></a>
+          {% if active_lure %}<a class="nav-lure nav-lure--{{ active_lure.item.rarity }}" href="{% url 'shop' %}#shop-pokelure" title="{{ active_lure.item.name }} ativa: {{ active_lure.uses_left }} encontros restantes">{% item_icon 'pokelure' active_lure.item.rarity 'nav-lure__icon' %}<span class="visually-hidden">{{ active_lure.item.name }} ativa, encontros restantes: </span>{{ active_lure.uses_left }}</a>{% endif %}
+          {# Menu de perfil: avatar com a inicial. Itens = .nav-menu__item (setas ↑/↓ andam entre eles) #}
+          <div class="nav-menu nav-menu--end nav-profile" data-nav-menu>
+            <button class="nav-menu__trigger nav-profile__trigger" type="button" aria-expanded="false" aria-controls="nav-menu-perfil" aria-label="Menu do treinador {{ user.username }}">
+              <span class="nav-profile__avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
+              <svg class="nav-menu__chevron" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="nav-menu__panel" id="nav-menu-perfil">
+              <div class="nav-profile__head"><span class="nav-profile__avatar" aria-hidden="true">{{ user.username|first|upper }}</span><span>Olá, <strong>{{ user.username }}</strong></span></div>
+              {# theme.js troca o texto de [data-theme-label]; site.js troca [data-sound-icon] e [data-sound-state] #}
+              <button id="theme-toggle" class="nav-menu__item" type="button" aria-label="Mudar para o modo escuro" aria-pressed="false">
+                <span class="nav-menu__icon" aria-hidden="true">
+                  <svg class="theme-toggle__moon" viewBox="0 0 24 24"><path fill="currentColor" d="M20 15.3A8.5 8.5 0 0 1 8.7 4a8.5 8.5 0 1 0 11.3 11.3z"/></svg>
+                  <svg class="theme-toggle__sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/></svg>
+                </span>
+                <span class="nav-menu__text"><strong>Tema</strong><small data-theme-label>Mudar para o escuro</small></span>
+              </button>
+              <button id="sound-toggle" class="nav-menu__item" type="button" aria-label="Ativar música e efeitos sonoros" aria-pressed="false">
+                <span class="nav-menu__icon nav-profile__sound-icon" aria-hidden="true" data-sound-icon>♪̸</span>
+                <span class="nav-menu__text"><strong>Som</strong><small data-sound-state>Desligado</small></span>
+              </button>
+              <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button class="nav-menu__item nav-profile__logout" type="submit">
+                  <span class="nav-menu__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg></span>
+                  <span class="nav-menu__text"><strong>Sair</strong><small>Encerrar a sessão</small></span>
+                </button>
+              </form>
+            </div>
+          </div>
         {% else %}
           <a class="pixel-btn pixel-btn--secondary" href="{% url 'login' %}">Entrar</a>
           <a class="pixel-btn" href="{% url 'register' %}">Criar conta</a>
+          <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Mudar para o modo escuro" aria-pressed="false" title="Mudar para o modo escuro">
+            <svg class="theme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 15.3A8.5 8.5 0 0 1 8.7 4a8.5 8.5 0 1 0 11.3 11.3z"/></svg>
+            <svg class="theme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/></svg>
+          </button>
+          <button id="sound-toggle" class="sound-toggle" type="button" aria-label="Ativar música e efeitos sonoros" aria-pressed="false" title="Ativar som">♪̸</button>
         {% endif %}
-        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Mudar para o modo escuro" aria-pressed="false" title="Mudar para o modo escuro">
-          <svg class="theme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 15.3A8.5 8.5 0 0 1 8.7 4a8.5 8.5 0 1 0 11.3 11.3z"/></svg>
-          <svg class="theme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/></svg>
-        </button>
-        <button id="sound-toggle" class="sound-toggle" type="button" aria-label="Ativar música e efeitos sonoros" aria-pressed="false" title="Ativar som">♪̸</button>
       </div>
     </nav>
     {% endwith %}
   </header>
-  <main class="site-main">
+  {# id="conteudo": alvo do link "Pular para o conteúdo"; tabindex="-1" deixa o foco ir para ele #}
+  <main class="site-main" id="conteudo" tabindex="-1">
     {% if messages %}<ul class="message-list" role="status">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
     {% block conteudo %}{% endblock %}
   </main>
-  <footer class="site-footer">POKEMON BATTLE <span>✦</span> SUA JORNADA COMEÇA AQUI</footer>
+  <footer class="site-footer">POKE WARS <span>✦</span> SUA JORNADA COMEÇA AQUI</footer>
   <script defer src="{% static 'js/theme.js' %}?v={{ asset_v }}"></script>
   <script defer src="{% static 'js/nav.js' %}?v={{ asset_v }}"></script>
+  <script defer src="{% static 'js/poke-cards.js' %}?v={{ asset_v }}"></script>
+  {# ⚠ auto-cutscene.js antes do battle-fx.js/site.js: o battle-fx espera a cutscene acabar #}
+  <script defer src="{% static 'js/auto-cutscene.js' %}?v={{ asset_v }}"></script>
   <script defer src="{% static 'js/battle-fx.js' %}?v={{ asset_v }}"></script>
+  {# ⚠ heal-center.js antes do site.js: o 'submit' dele (fase de captura) barra o clique duplo na cura #}
+  <script defer src="{% static 'js/heal-center.js' %}?v={{ asset_v }}"></script>
   <script defer src="{% static 'js/site.js' %}?v={{ asset_v }}"></script>
   <script defer src="{% static 'js/evolution.js' %}?v={{ asset_v }}"></script>
   <script defer src="{% static 'js/starter.js' %}?v={{ asset_v }}"></script>

@@ -167,7 +167,8 @@
 
 /* ⚠ Os itens são <a> dentro de .nav-links: as regras ".nav-links a" (cor clara, fonte, padding)
    dos temas pegariam neles. Por isso o seletor mais forte ".site-header .nav-links .nav-menu__item". */
-.site-header .nav-links .nav-menu__item {
+.site-header .nav-links .nav-menu__item,
+.site-header .nav-actions .nav-menu__item {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
   align-items: center;
@@ -179,7 +180,9 @@
   line-height: 1.3;
 }
 .site-header .nav-links .nav-menu__item:hover,
-.site-header .nav-links .nav-menu__item:focus-visible { background: var(--paper-deep); color: var(--ink); }
+.site-header .nav-links .nav-menu__item:focus-visible,
+.site-header .nav-actions .nav-menu__item:hover,
+.site-header .nav-actions .nav-menu__item:focus-visible { background: var(--paper-deep); color: var(--ink); }
 .nav-menu__item:focus-visible { outline-offset: -2px; }
 .nav-menu__item[aria-current=page] { background: var(--paper-deep); box-shadow: inset 3px 0 0 var(--yellow); }
 .nav-menu__icon {
@@ -201,6 +204,8 @@
 [data-theme="dark"] .nav-menu__icon { border-color: transparent; }
 [data-theme="dark"] .site-header .nav-links .nav-menu__item:hover,
 [data-theme="dark"] .site-header .nav-links .nav-menu__item:focus-visible,
+[data-theme="dark"] .site-header .nav-actions .nav-menu__item:hover,
+[data-theme="dark"] .site-header .nav-actions .nav-menu__item:focus-visible,
 [data-theme="dark"] .site-header .nav-links .nav-menu__item[aria-current=page] { background: #1c2430; }
 
 /* celular: o menu ocupa a largura da linha de links */
@@ -225,14 +230,292 @@
 .nav-menu__icon .live-dot { width: 12px; height: 12px; }
 
 /* ======================================================================
-   Cabeçalho fixo no topo (só em telas largas; no celular ele tem 2 linhas e tomaria espaço)
-   html.is-scrolled vem do nav.js
+   Cabeçalho fixo, de vidro (semitransparente com desfoque) e que recolhe ao rolar
+   Classes no <html>, postas pelo static/js/nav.js:
+     .is-scrolled   página rolou um pouco (> 8 px): ganha sombra
+     .nav-collapsed rolou bastante: some tudo e fica só a logo, numa "pílula" de vidro
+     .nav-peek      cabeçalho aberto de novo por cima do recolhido (mouse sobre a logo,
+                    foco do teclado ou toque na logo no celular)
+   ⚠ As classes ficam no <html> (e não no <header>) porque a navegação parcial do site.js
+     troca o HTML de dentro do cabeçalho a cada página.
+   ⚠ Recolhido, o cabeçalho NÃO muda de altura (só fica transparente e sem clique, com
+     pointer-events: none): se encolhesse, a página pularia para cima a cada troca.
+     Por isso a faixa invisível continua lá, mas os cliques passam para o conteúdo de baixo.
+   ⚠ Vidro: a cor do fundo é a --night de cada tema com alfa (88% no claro, 82% no escuro).
+     Valores menores deixam o texto claro do menu ilegível sobre páginas claras. Navegador sem
+     backdrop-filter fica com o fundo sólido (@supports abaixo).
    ====================================================================== */
 
-@media (min-width: 801px) {
-  .site-header { position: sticky; top: 0; z-index: 50; }
-  .is-scrolled .site-header { box-shadow: 0 6px 18px rgb(16 32 40 / 28%); }
-  [data-theme="dark"].is-scrolled .site-header { box-shadow: 0 6px 18px rgb(0 0 0 / 50%); }
+.site-header { position: sticky; top: 0; z-index: 50; }
+.site-header,
+[data-theme="dark"] .site-header {
+  background: var(--night); /* fallback para navegador sem color-mix */
+  background: color-mix(in srgb, var(--night) var(--nav-glass, 88%), transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
+}
+[data-theme="dark"] .site-header { --nav-glass: 82%; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .site-header,
+  [data-theme="dark"] .site-header { background: var(--night); }
+}
+.is-scrolled .site-header { box-shadow: 0 6px 18px rgb(16 32 40 / 28%); }
+[data-theme="dark"].is-scrolled .site-header { box-shadow: 0 6px 18px rgb(0 0 0 / 50%); }
+
+/* logo: padding + margem negativa do mesmo tamanho = espaço para a pílula sem mexer no layout */
+.site-header .brand { padding: 6px 16px 6px 6px; margin: -6px -16px -6px -6px; border-radius: 999px; }
+/* celular estreito: só o emblema aparece (ver .brand__word acima), então a pílula vira um círculo */
+@media (max-width: 420px) {
+  .site-header .brand { padding: 6px; margin: -6px; }
+}
+
+/* --- recolhido (só a logo) --- */
+.nav-collapsed:not(.nav-peek) .site-header,
+[data-theme="dark"].nav-collapsed:not(.nav-peek) .site-header {
+  background: transparent;
+  border-bottom-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+.nav-collapsed:not(.nav-peek) .site-header .nav-links,
+.nav-collapsed:not(.nav-peek) .site-header .nav-actions {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-10px);
+}
+.nav-collapsed:not(.nav-peek) .site-header .brand {
+  pointer-events: auto; /* a logo continua recebendo hover/toque para reabrir o cabeçalho */
+  background: color-mix(in srgb, var(--night) var(--nav-glass, 88%), transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
+  box-shadow: 0 6px 18px rgb(16 32 40 / 28%), inset 0 0 0 2px var(--yellow);
+}
+[data-theme="dark"].nav-collapsed:not(.nav-peek) .site-header .brand {
+  --nav-glass: 82%;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 50%), inset 0 0 0 1px var(--line);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .nav-collapsed:not(.nav-peek) .site-header .brand { background: var(--night); }
+}
+
+/* ======================================================================
+   Extras do cabeçalho: pular para o conteúdo, barra de progresso, moedas,
+   menu de perfil e gaveta do celular (HTML no base.html, JS no nav.js)
+   ====================================================================== */
+
+/* --- "Pular para o conteúdo": fora da tela até receber o foco do Tab --- */
+.skip-link {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 1100; /* acima do cabeçalho (50) e da cutscene (1000) */
+  padding: 10px 16px;
+  background: var(--yellow);
+  color: var(--on-accent);
+  font-weight: 700;
+  font-size: 20px;
+  border: 3px solid var(--line);
+  border-radius: 8px;
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; }
+/* o <main> só recebe foco pelo link acima (tabindex="-1"): sem contorno em volta da página toda */
+.site-main:focus { outline: none; }
+/* o cabeçalho fixo não pode cobrir o começo do conteúdo depois do pulo */
+#conteudo { scroll-margin-top: 96px; }
+
+/* --- barra de progresso de leitura (topo do cabeçalho; continua visível com ele recolhido) ---
+   --nav-progress (0..1) e html.has-progress vêm do nav.js. Vermelha no claro porque a borda
+   do cabeçalho já é amarela; amarela no escuro. */
+.nav-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  height: 3px;
+  background: var(--red);
+  transform: scaleX(var(--nav-progress, 0));
+  transform-origin: 0 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.has-progress .nav-progress { opacity: 1; }
+[data-theme="dark"] .nav-progress { background: var(--yellow); }
+
+/* --- contador de moedas: número de largura fixa (não "treme" ao contar) + "+N"/"-N" subindo ---
+   (o nav.js nem cria o "+N" nem põe is-gain/is-loss para quem pede menos movimento) */
+.nav-coins { position: relative; }
+.nav-coins__value { font-variant-numeric: tabular-nums; }
+.nav-coins__delta {
+  position: absolute;
+  right: -6px;
+  top: -10px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: #fff;
+  background: var(--green);
+  pointer-events: none;
+  animation: coin-delta 1.4s ease-out forwards;
+}
+.nav-coins.is-loss .nav-coins__delta { background: var(--red); }
+.nav-coins.is-gain { animation: coin-glow-gain .9s ease-out; }
+.nav-coins.is-loss { animation: coin-glow-loss .9s ease-out; }
+@keyframes coin-delta {
+  0% { opacity: 0; transform: translateY(6px); }
+  15% { opacity: 1; transform: translateY(0); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-16px); }
+}
+@keyframes coin-glow-gain { 30% { box-shadow: 0 0 0 4px rgb(79 154 82 / 70%); } }
+@keyframes coin-glow-loss { 30% { box-shadow: 0 0 0 4px rgb(219 81 73 / 70%); } }
+
+/* --- menu de perfil (reaproveita o .nav-menu do "Jogar"; --end = painel alinhado à direita) --- */
+.nav-profile__trigger { gap: 4px; padding: 0; }
+.nav-profile__trigger::after { display: none; } /* sem o sublinhado dos links */
+.nav-profile__avatar {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--yellow);
+  color: var(--on-accent);
+  border: 2px solid #f3f7ef;
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  line-height: 1;
+}
+.nav-profile__trigger:hover .nav-profile__avatar,
+.nav-profile[data-open] .nav-profile__trigger .nav-profile__avatar { box-shadow: 0 0 0 3px rgb(255 255 255 / 30%); }
+[data-theme="dark"] .nav-profile__avatar { border-color: var(--line); }
+
+.nav-menu--end .nav-menu__panel {
+  left: auto;
+  right: -6px;
+  width: 280px;
+  transform: translateY(-6px) scale(.97);
+  transform-origin: top right;
+}
+.nav-menu--end[data-open] .nav-menu__panel { transform: none; }
+.nav-menu--end .nav-menu__panel::before { left: auto; right: 22px; }
+
+.nav-profile__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 10px 10px;
+  margin-bottom: 4px;
+  border-bottom: 2px dashed var(--frame);
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.nav-profile__head strong { overflow-wrap: anywhere; }
+.nav-profile__head .nav-profile__avatar { border-color: var(--line); }
+[data-theme="dark"] .nav-profile__head { border-bottom-color: var(--line); }
+
+/* itens do perfil são <button>: tira o visual padrão de botão */
+.nav-profile .nav-menu__item {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.nav-profile form { margin: 0; }
+.nav-profile__sound-icon { font-size: 22px; line-height: 1; }
+.nav-profile .nav-profile__logout .nav-menu__icon { background: var(--red); color: var(--on-red); }
+/* tema: lua no claro, sol no escuro */
+.nav-profile .theme-toggle__sun { display: none; }
+[data-theme="dark"] .nav-profile .theme-toggle__sun { display: block; }
+[data-theme="dark"] .nav-profile .theme-toggle__moon { display: none; }
+
+/* --- hambúrguer + gaveta (só no celular) --- */
+.nav-burger { display: none; }
+
+@media (max-width: 800px) {
+  /* ⚠ Sobrescreve o layout de 2 linhas do styles.css/shop.css: agora é 1 linha só
+     (logo | moedas, isca, perfil | hambúrguer) e os links ficam na gaveta. */
+  .site-header .nav-inner { flex-wrap: nowrap; min-height: 64px; padding: 10px 0; gap: 12px; }
+  .site-header .nav-actions { order: 1; margin-left: auto; flex-wrap: nowrap; gap: 10px; }
+  /* Deslogado (sem menu de perfil): Entrar + Criar conta + tema + som não cabem numa linha
+     de celular estreito, então essas ações podem quebrar em 2 linhas (à direita). */
+  .site-header .nav-actions:not(:has(.nav-profile)) { flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .nav-burger {
+    order: 2;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    flex: none;
+    border: 2px solid #f3f7ef;
+    border-radius: 6px;
+    background: transparent;
+    color: #f3f7ef;
+  }
+  .nav-burger:hover { background: rgb(255 255 255 / 14%); }
+  [data-theme="dark"] .nav-burger { border-color: var(--line); color: var(--ink); }
+  .nav-burger__bars { display: grid; gap: 4px; width: 20px; }
+  .nav-burger__bars span { height: 3px; border-radius: 2px; background: currentColor; }
+  /* aberto: as 3 barras viram um X */
+  .nav-inner[data-drawer-open] .nav-burger__bars span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .nav-inner[data-drawer-open] .nav-burger__bars span:nth-child(2) { opacity: 0; }
+  .nav-inner[data-drawer-open] .nav-burger__bars span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+  /* Gaveta: presa embaixo do cabeçalho (ele é sticky = referência do absolute).
+     Fundo sólido de propósito: blur dentro de um pai que já tem blur não funciona, e com
+     transparência o texto da página aparecia por trás dos links. */
+  .site-header .nav-links {
+    order: 3;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    width: auto;
+    margin: 0;
+    display: grid;
+    gap: 2px;
+    padding: 8px 20px 16px;
+    background: var(--night);
+    border-bottom: 4px solid var(--yellow);
+    box-shadow: 0 14px 24px rgb(16 32 40 / 30%);
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8px);
+  }
+  [data-theme="dark"] .site-header .nav-links { border-bottom: 1px solid var(--line); box-shadow: 0 14px 24px rgb(0 0 0 / 50%); }
+  .site-header .nav-inner[data-drawer-open] .nav-links { opacity: 1; visibility: visible; transform: none; }
+  .site-header .nav-links > a,
+  .site-header .nav-links .nav-menu__trigger { display: flex; width: 100%; padding: 10px 4px; justify-content: space-between; }
+  /* página atual na gaveta: barrinha amarela à esquerda em vez do sublinhado */
+  .site-header .nav-links > a::after,
+  .site-header .nav-links .nav-menu__trigger::after { left: -12px; right: auto; top: 10px; bottom: 10px; width: 4px; height: auto; }
+  .site-header .nav-links > a:hover:not([aria-current=page])::after { transform: scaleX(0); }
+  /* menu Jogar dentro da gaveta: abre como sanfona, no fluxo (sem flutuar) */
+  .site-header .nav-links .nav-menu__panel {
+    position: static;
+    width: auto;
+    display: none;
+    margin: 2px 0 8px;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    box-shadow: none;
+  }
+  .site-header .nav-links .nav-menu[data-open] .nav-menu__panel { display: grid; }
+  /* perfil no celular: painel embaixo do cabeçalho, encostado na direita */
+  .nav-menu--end .nav-menu__panel { right: 10px; }
 }
 
 /* ======================================================================
@@ -263,7 +546,21 @@
   .brand__emblem { transition: transform .15s; }
 
   /* --- cabeçalho --- */
-  .site-header { transition: box-shadow .25s; }
+  /* recolher/abrir: fundo e sombra esmaecem; links e botões sobem e somem.
+     visibility com atraso ao esconder (some só no fim) e sem atraso ao mostrar. */
+  .site-header { transition: box-shadow .25s, background-color .25s, border-color .25s, backdrop-filter .25s; }
+  .site-header .nav-links,
+  .site-header .nav-actions { transition: opacity .2s ease, transform .25s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+  .nav-collapsed:not(.nav-peek) .site-header .nav-links,
+  .nav-collapsed:not(.nav-peek) .site-header .nav-actions { transition: opacity .2s ease, transform .25s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .25s; }
+  .site-header .brand { transition: background-color .25s, box-shadow .25s; }
+  .skip-link { transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
+  .nav-profile__avatar { transition: box-shadow .2s; }
+  .nav-burger__bars span { transition: transform .25s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
+  @media (max-width: 800px) {
+    .site-header .nav-links { transition: opacity .2s ease, transform .25s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .25s; }
+    .site-header .nav-inner[data-drawer-open] .nav-links { transition: opacity .2s ease, transform .25s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+  }
   .nav-links > a::after,
   .nav-menu__trigger::after { transition: transform .25s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
   .nav-menu__chevron { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
@@ -335,12 +632,13 @@
   .battle-mode:hover,
   .starter-card:hover { transform: translateY(-4px); }
   .team-candidate img,
-  .shop-card__icon,
+  .shop-card__art .item-icon,
   .battle-mode__icon,
   .team-slot__sprite img { transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
   .team-candidate:hover img,
   .team-slot:hover .team-slot__sprite img { transform: translateY(-4px) scale(1.06); }
-  .shop-card:hover .shop-card__icon { transform: rotate(-12deg) scale(1.08); }
+  /* item da loja dá um pulinho inclinado na prateleira (ícone SVG do shop_art.py) */
+  .shop-card:hover .shop-card__art .item-icon { transform: translateY(-6px) rotate(-10deg) scale(1.06); }
   .battle-mode:hover .battle-mode__icon { transform: rotate(-8deg) scale(1.1); }
   .poke-card:hover img { animation: sprite-hop .5s ease; }
   .team-btn { transition: background .15s, color .15s, transform .12s; }
