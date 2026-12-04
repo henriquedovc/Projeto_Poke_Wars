@@ -6,6 +6,7 @@ from pokedex.models import EspeciePokemon, Move
 
 def home(request):
     """Tela de início: apresenta o jogo e leva o jogador para o próximo passo."""
+    # O template usa especie.sprite (GIF se houver, senão este PNG): filtrar pelo PNG basta.
     sprites = list(
         EspeciePokemon.objects.exclude(sprite_url__isnull=True).exclude(sprite_url='')
         .order_by('?')[:3]

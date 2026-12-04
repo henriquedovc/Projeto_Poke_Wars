@@ -27,7 +27,15 @@ class EspeciePokemon(models.Model):
     defesa_especial_base = models.IntegerField()
     velocidade_base = models.IntegerField()
 
-    sprite_url = models.URLField(blank=True, null=True)
+    sprite_url = models.URLField(blank=True, null=True)   # PNG estático (popular_pokedex); fallback dos GIFs
+    # GIFs animados (Pokémon Showdown, via PokeAPI sprites.other.showdown), preenchidos por popular_gifs.
+    # Vazios = ainda não importados OU a PokeAPI não tem GIF (ex.: alguns Pokémon da Gen 9):
+    #   o site usa sprite_url. ⚠ Nos templates/JS use as properties `sprite` e `sprite_costas`
+    #   abaixo, não estes campos direto, para o fallback funcionar em todo lugar.
+    # ⚠ Os GIFs têm tamanhos variados (38 a ~170 px, sem margem): o CSS usa object-fit: scale-down
+    #   neles (regra img[src*="/showdown/"] no motion.css), para não esticar os pequenos.
+    gif_frente_url = models.URLField(blank=True, null=True)
+    gif_costas_url = models.URLField(blank=True, null=True)   # visto de costas: lado do jogador na batalha
     cry_url = models.URLField(blank=True, null=True)   # áudio .ogg do grito, preenchido por popular_cries
     # XP que essa espécie dá ao ser derrotada (base_experience da PokeAPI), preenchido por popular_experiencia
     experiencia_base = models.IntegerField(blank=True, null=True)
@@ -41,6 +49,19 @@ class EspeciePokemon(models.Model):
     is_legendary = models.BooleanField(default=False)
     is_mythical = models.BooleanField(default=False)
     raridade = models.CharField(max_length=20, choices=RARIDADE_CHOICES, default='comum')
+
+    @property
+    def sprite(self):
+        """Imagem de frente para mostrar no site: GIF animado se houver, senão o PNG estático."""
+        return self.gif_frente_url or self.sprite_url or ''
+
+    @property
+    def sprite_costas(self):
+        """
+        Imagem do lado do jogador na batalha: GIF de costas se houver; senão a de frente (o CSS
+        espelha qualquer imagem do lado do jogador que não seja um GIF de costas).
+        """
+        return self.gif_costas_url or self.sprite
 
     def __str__(self):
         return self.nome

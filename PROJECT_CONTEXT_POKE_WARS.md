@@ -209,7 +209,7 @@ Django docs (tutorial, Models/QuerySet, Authentication, management commands, tes
 - **XP/levels:** `battles/experience.py`: XP = base_exp × enemy level / 7 (loser gets 1/3, fleeing 0); "medium fast" curve (level N = N³ XP); level up learns new moves. `PokemonCapturado.experiencia`, `EspeciePokemon.experiencia_base` (command `popular_experiencia`); XP bar on the detail page.
 - **Full moves:** PP + Struggle; stat stages (−6..+6); paralysis/burn/poison/sleep/freeze; drain, recoil, healing, multi-hit, flinch, high crit; the 37 variable-power moves (`battles/variable_power.py`); AI uses status moves. Move effect fields on `Move` (command `popular_efeitos_golpes`). (Confusion, Protect, Leech Seed, 2-turn moves and weight: done, see "Motor de golpes completo".)
 - **UI:** home page at `/` (`core/views.py`, `templates/home.html`), Pokédex moved to `/pokedex/`; dark theme (later replaced, see "Novo visual").
-- **Populate commands (user runs):** `popular_pokedex`, `popular_movimentos`, `popular_cries`, `popular_experiencia`, `popular_efeitos_golpes`, `popular_evolucoes`, `popular_peso`.
+- **Populate commands (user runs):** `popular_pokedex`, `popular_movimentos`, `popular_cries`, `popular_experiencia`, `popular_efeitos_golpes`, `popular_evolucoes`, `popular_peso`, `popular_gifs`.
 
 **2026-12-02 · Evolution**
 - Model `Evolucao` (origin → target, trigger, min level, item, raw conditions JSON), filled by `popular_evolucoes` (PokeAPI evolution chains). Rules in `pokedex/evolution.py`.
@@ -278,3 +278,7 @@ Django docs (tutorial, Models/QuerySet, Authentication, management commands, tes
 - Logo SVG (pokébola com raio + "POKÉMON / BATTLE") no `base.html`; menu "Jogar" (Meus Pokémon, Equipe e batalha, Auto-batalha, PvP, + "Continuar batalha" se houver uma ativa) aberto por `static/js/nav.js`; link ativo marcado por `request.resolver_match.url_name`.
 - Equipe e Batalha unificadas: `/equipe/` virou "Equipe e batalha" (painel com selvagem/auto/PvP + faixa de batalha em andamento); `/batalha/` só redireciona (sem aviso). Context processor novo `battles.context_processors.active_battle`.
 - `static/css/motion.css` (último CSS): hover, entrada de página, menu, cabeçalho fixo em tela larga; tudo dentro de `prefers-reduced-motion: no-preference`; batalha e evolução ficam sem animação de entrada. `asset_v` = `2026-12-04-navbar-ui`. 309 testes.
+
+**2026-12-04 · GIFs animados dos Pokémon**
+- `EspeciePokemon.gif_frente_url` / `gif_costas_url` (Showdown, via PokeAPI) + comando `popular_gifs` (o usuário roda). Migração `pokedex/0012`. Templates/JS usam as properties `sprite` (GIF ou PNG) e `sprite_costas` (lado do jogador na batalha; cai no de frente espelhado). Sem GIF = PNG de sempre.
+- CSS no fim do `motion.css`: GIF em `scale-down` (tamanhos variados) e em 2x via `zoom` na batalha/detalhe/captura/cards; GIF de costas não é espelhado. `asset_v` = `2026-12-04-gifs-animados`. 315 testes (`pokedex/test_sprites.py`).

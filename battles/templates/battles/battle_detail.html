@@ -32,11 +32,11 @@
         <span class="battle-hp__bar"><span class="battle-hp__fill battle-hp__fill--{{ opponent.hp_color }}" style="--hp: {{ opponent.hp_percent }}%" data-max-hp="{{ opponent.max_hp }}"></span></span>
       </div>
     </div>
-    <div class="battle-sprite"><span class="battle-fx" aria-hidden="true"></span>{% if opponent.species.sprite_url %}<img src="{{ opponent.species.sprite_url }}" alt="{{ opponent.species.nome }}">{% endif %}</div>
+    <div class="battle-sprite"><span class="battle-fx" aria-hidden="true"></span>{% if opponent.species.sprite %}<img src="{{ opponent.species.sprite }}" alt="{{ opponent.species.nome }}">{% endif %}</div>
   </div>
 
   <div class="battle-side battle-side--mine{% if mine.fainted %} is-fainted{% endif %}" data-side="mine">
-    <div class="battle-sprite battle-sprite--back"><span class="battle-fx" aria-hidden="true"></span>{% if mine.species.sprite_url %}<img src="{{ mine.species.sprite_url }}" alt="{{ mine.species.nome }}">{% endif %}</div>
+    <div class="battle-sprite battle-sprite--back"><span class="battle-fx" aria-hidden="true"></span>{% if mine.species.sprite_costas %}<img src="{{ mine.species.sprite_costas }}" alt="{{ mine.species.nome }}">{% endif %}</div>
     <div class="battle-card">
       <div class="battle-card__title"><strong>{{ mine.name }}</strong><span>NV. {{ mine.level }}</span></div>
       <div class="battle-card__types">{% for t in mine.types %}<span class="pokemon-detail__type">{{ t|title }}</span>{% endfor %}</div>
@@ -170,7 +170,7 @@
 <ul class="battle-bench" aria-label="Sua equipe">
   {% for member in bench %}
   <li class="battle-bench__member battle-bench__member--{{ member.state|slugify }}" title="{{ member.pokemon.apelido|default:member.pokemon.especie.nome }}: {{ member.state }}">
-    {% if member.pokemon.especie.sprite_url %}<img src="{{ member.pokemon.especie.sprite_url }}" alt="">{% endif %}
+    {% if member.pokemon.especie.sprite %}<img src="{{ member.pokemon.especie.sprite }}" alt="">{% endif %}
     <span>{{ member.pokemon.apelido|default:member.pokemon.especie.nome }}</span>
     <span class="battle-bench__state">· {{ member.state }}</span>
   </li>

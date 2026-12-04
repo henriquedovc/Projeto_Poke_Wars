@@ -34,7 +34,7 @@
 <div class="pokemon-detail__layout">
   <section class="pixel-panel pokemon-detail__identity" aria-label="Informações do Pokémon">
     <div class="pokemon-detail__sprite">
-      {% if captura.especie.sprite_url %}<img src="{{ captura.especie.sprite_url }}" alt="{{ captura.especie.nome }}" fetchpriority="high">{% else %}<span aria-hidden="true">◉</span>{% endif %}
+      {% if captura.especie.sprite %}<img src="{{ captura.especie.sprite }}" alt="{{ captura.especie.nome }}" fetchpriority="high">{% else %}<span aria-hidden="true">◉</span>{% endif %}
     </div>
     <div class="pokemon-detail__identity-body">
       <span class="eyebrow">ESPÉCIE</span>
@@ -54,7 +54,7 @@
         <span class="eyebrow">PRÓXIMA EVOLUÇÃO</span>
         {% for opcao in evolucoes %}
         <div class="evolution-option{% if not opcao.faltam %} is-ready{% endif %}">
-          {% if opcao.especie.sprite_url %}<img src="{{ opcao.especie.sprite_url }}" alt="" loading="lazy">{% endif %}
+          {% if opcao.especie.sprite %}<img src="{{ opcao.especie.sprite }}" alt="" loading="lazy">{% endif %}
           <div>
             <strong>{{ opcao.especie.nome }}</strong>
             <span>Nv. {{ opcao.nivel }}{% if opcao.faltam %} · faltam {{ opcao.faltam }} níveis{% else %} · pronto para evoluir{% endif %}</span>

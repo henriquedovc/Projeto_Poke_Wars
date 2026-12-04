@@ -366,3 +366,38 @@
 @keyframes card-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
 @keyframes toast-in { from { opacity: 0; transform: translateX(-14px); } }
 @keyframes sprite-hop { 0%, 100% { transform: translateY(-5px); } 40% { transform: translateY(-14px); } 60% { transform: translateY(-3px); } }
+
+/* ======================================================================
+   GIFs animados dos Pokémon (EspeciePokemon.gif_frente_url / gif_costas_url)
+   ====================================================================== */
+/*
+ * ⚠ Os GIFs do Showdown não têm o tamanho fixo de 96 px do PNG: vão de ~38 a ~170 px, sem
+ *   margem. Com o object-fit: contain dos CSS de cada tela, um Pikachu viraria do tamanho de
+ *   um Wailord. scale-down mostra no tamanho real (só encolhe se não couber na caixa).
+ * ⚠ Os seletores olham o src (vale também quando o battle-fx.js troca a imagem na hora).
+ *   Se um dia os GIFs vierem de outra pasta que não "/showdown/", ajuste aqui.
+ * O lado do jogador na batalha (.battle-sprite--back) é espelhado com scaleX(-1) porque o PNG
+ * é de frente; o GIF de costas já está virado, então não espelha.
+ */
+img[src*="/showdown/"][src$=".gif"] { object-fit: scale-down; }
+
+.battle-sprite--back img[src*="/showdown/back/"] { transform: none; }
+.battle-side--mine.is-fainted .battle-sprite--back img[src*="/showdown/back/"] { transform: translateY(18px); }
+
+/*
+ * Telas com Pokémon grande (batalha, detalhe, resultado da captura, cards da coleção): o GIF aparece em 2x,
+ * como o PNG de 96 px aparecia ampliado. Truque: a caixa tem METADE do tamanho original e
+ * zoom: 2 dobra tudo, então o layout continua com o mesmo espaço (160/190 px) e o GIF
+ * pequeno dobra sem borrar (escala inteira + pixelated). Os grandes encolhem para caber.
+ * ⚠ Mudou o tamanho da imagem nessas telas (battle.css, pokemon-detail.css, styles.css)?
+ *   Ajuste aqui também (metade do valor). Caixas pequenas (equipe, banco, PvP)
+ *   ficam só com o scale-down: lá o GIF em 1x já ocupa bem o espaço. Não use isto em elementos com position: absolute
+ *   (ex.: evolução): o zoom também dobraria os deslocamentos.
+ */
+.battle-sprite img[src*="/showdown/"][src$=".gif"],
+.capture-result img[src*="/showdown/"][src$=".gif"] { width: 80px; height: 80px; zoom: 2; }
+.pokemon-detail__sprite img[src*="/showdown/"][src$=".gif"] { width: 95px; height: 95px; zoom: 2; }
+.poke-card__visual img[src*="/showdown/"][src$=".gif"] { width: 58px; height: 58px; zoom: 2; }
+@media (max-width: 600px) {   /* mesmo corte do battle.css (96 px) */
+  .battle-sprite img[src*="/showdown/"][src$=".gif"] { width: 48px; height: 48px; }
+}

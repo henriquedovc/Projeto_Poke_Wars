@@ -23,7 +23,7 @@
           <input class="visually-hidden" type="radio" name="especie" value="{{ especie.pk }}" required
                  data-starter-name="{{ especie.nome|title }}" data-starter-type="{{ especie.tipo_primario }}">
           <span class="starter-card__pedestal" aria-hidden="true">
-            {% if especie.sprite_url %}<img class="starter-card__sprite" src="{{ especie.sprite_url }}" alt="" loading="lazy" width="128" height="128">{% endif %}
+            {% if especie.sprite %}<img class="starter-card__sprite" src="{{ especie.sprite }}" alt="" loading="lazy" width="128" height="128">{% endif %}
           </span>
           <span class="starter-card__name">{{ especie.nome }}</span>
           <span class="starter-card__types">

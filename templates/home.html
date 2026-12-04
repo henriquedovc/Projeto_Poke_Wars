@@ -54,21 +54,21 @@
   <ol class="route">
     <li class="route__stop">
       <span class="route__marker">1</span>
-      <div class="route__sprite">{% with s=step_sprites.0 %}{% if s %}<img src="{{ s.sprite_url }}" alt="{{ s.nome }}" loading="lazy">{% endif %}{% endwith %}</div>
+      <div class="route__sprite">{% with s=step_sprites.0 %}{% if s %}<img src="{{ s.sprite }}" alt="{{ s.nome }}" loading="lazy">{% endif %}{% endwith %}</div>
       <h3>Capture</h3>
       <p>Abra uma pokébola e descubra quem aparece. Cada pokémon chega com IVs sorteados, e a raridade vai de comum a mítico.</p>
       <a href="{% url 'gacha' %}">Ir para a captura</a>
     </li>
     <li class="route__stop">
       <span class="route__marker">2</span>
-      <div class="route__sprite">{% with s=step_sprites.1 %}{% if s %}<img src="{{ s.sprite_url }}" alt="{{ s.nome }}" loading="lazy">{% endif %}{% endwith %}</div>
+      <div class="route__sprite">{% with s=step_sprites.1 %}{% if s %}<img src="{{ s.sprite }}" alt="{{ s.nome }}" loading="lazy">{% endif %}{% endwith %}</div>
       <h3>Monte seu time</h3>
       <p>Escolha até 6 pokémon e a ordem em que entram. Se um desmaiar, o próximo entra na hora.</p>
       <a href="{% url 'team' %}">Montar a equipe</a>
     </li>
     <li class="route__stop">
       <span class="route__marker">3</span>
-      <div class="route__sprite">{% with s=step_sprites.2 %}{% if s %}<img src="{{ s.sprite_url }}" alt="{{ s.nome }}" loading="lazy">{% endif %}{% endwith %}</div>
+      <div class="route__sprite">{% with s=step_sprites.2 %}{% if s %}<img src="{{ s.sprite }}" alt="{{ s.nome }}" loading="lazy">{% endif %}{% endwith %}</div>
       <h3>Batalhe</h3>
       <p>Enfrente pokémon selvagens em turnos, com golpes de verdade, vantagem de tipo e acertos críticos.</p>
       <a href="{% url 'battle_home' %}">Começar uma batalha</a>

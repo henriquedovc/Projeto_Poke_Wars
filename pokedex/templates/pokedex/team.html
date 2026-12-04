@@ -62,7 +62,7 @@
   {% for pokemon in equipe %}
   <li class="pixel-panel team-slot{% if pokemon.desmaiado %} is-fainted{% endif %}">
     <span class="team-slot__position" aria-hidden="true">{{ pokemon.posicao_equipe }}</span>
-    <div class="team-slot__sprite">{% if pokemon.especie.sprite_url %}<img src="{{ pokemon.especie.sprite_url }}" alt="" loading="lazy">{% endif %}</div>
+    <div class="team-slot__sprite">{% if pokemon.especie.sprite %}<img src="{{ pokemon.especie.sprite }}" alt="" loading="lazy">{% endif %}</div>
     <div class="team-slot__body">
       <a class="team-slot__name" href="{% url 'pokemon_detail' pokemon.pk %}">{{ pokemon.apelido|default:pokemon.especie.nome }}</a>
       <span class="team-slot__meta">{{ pokemon.especie.nome }} · NV. {{ pokemon.nivel }}</span>
@@ -105,7 +105,7 @@
   <div class="team-candidates__grid">
     {% for pokemon in candidatos %}
     <article class="pixel-panel team-candidate{% if pokemon.desmaiado %} is-fainted{% endif %}">
-      {% if pokemon.especie.sprite_url %}<img src="{{ pokemon.especie.sprite_url }}" alt="" loading="lazy">{% endif %}
+      {% if pokemon.especie.sprite %}<img src="{{ pokemon.especie.sprite }}" alt="" loading="lazy">{% endif %}
       <a class="team-candidate__name" href="{% url 'pokemon_detail' pokemon.pk %}">{{ pokemon.apelido|default:pokemon.especie.nome }}</a>
       <span class="team-slot__meta">NV. {{ pokemon.nivel }}{% if pokemon.desmaiado %} · desmaiado{% endif %}</span>
       <form method="post" action="{% url 'team_change' pokemon.pk 'adicionar' %}">{% csrf_token %}

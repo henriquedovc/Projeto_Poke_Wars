@@ -10,7 +10,7 @@
     <div class="capture-orbit" aria-hidden="true"><div class="capture-ball"><div class="ball-top"></div><div class="ball-bottom"></div><div class="ball-center"></div></div></div>
     {% if pokemon_capturado %}
     <div class="capture-result" aria-live="polite">
-      {% if pokemon_capturado.especie.sprite_url %}<img src="{{ pokemon_capturado.especie.sprite_url }}" alt="Sprite de {{ pokemon_capturado.especie.nome }}">{% endif %}
+      {% if pokemon_capturado.especie.sprite %}<img src="{{ pokemon_capturado.especie.sprite }}" alt="Sprite de {{ pokemon_capturado.especie.nome }}">{% endif %}
       <p class="eyebrow">UM NOVO COMPANHEIRO!</p><h2>{{ pokemon_capturado.especie.nome }}</h2>
       <span class="rarity rarity--{{ pokemon_capturado.especie.raridade|default:'comum'|slugify }}">{{ pokemon_capturado.especie.raridade|default:'Comum' }}</span>
     </div>

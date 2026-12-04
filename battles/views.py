@@ -136,7 +136,7 @@ def battle_detail(request, battle_id):
                                         'target__species', 'attacker__player__usuario',
                                         'switched_out__species', 'switched_out__captured_pokemon'))
     turn_animation = [_animation_step(action, my_side) for action in last_actions]
-    _add_switch_animation(turn_animation, last_actions, all_participants)
+    _add_switch_animation(turn_animation, last_actions, all_participants, my_side)
     opponent_user = opponent.player.usuario.username if opponent.player_id else ''
 
     # Pokébolas do inventário, com a chance de captura de cada uma agora
@@ -318,18 +318,21 @@ def _bench(perfil, all_participants, mine):
     return bench
 
 
-def _participant_card(participant):
+def _participant_card(participant, my_side=1):
     """Nome, nível, sprite e HP máximo, para a animação trocar o pokemon na hora certa."""
+    species = participant.species
     return {
         'name': _name(participant),
         'level': participant.level,
-        'sprite': participant.species.sprite_url or '',
+        # ⚠ Do lado de quem vê, a imagem é a de costas (como no battle_detail.html); o CSS só
+        #   deixa de espelhar quando o src é um GIF de costas.
+        'sprite': species.sprite_costas if participant.side == my_side else species.sprite,
         'alt': participant.species.nome,
         'max_hp': to_combatant(participant).max_hp,
     }
 
 
-def _add_switch_animation(steps, actions, all_participants):
+def _add_switch_animation(steps, actions, all_participants, my_side=1):
     """
     Se um pokemon saiu e outro entrou neste turno (desmaio, troca, Roar, U-turn...), a animação
     começa mostrando quem saiu (from) e troca para quem entrou (to) no passo 'switch'.
@@ -343,8 +346,8 @@ def _add_switch_animation(steps, actions, all_participants):
                              if p.side == action.attacker.side
                              and p.position == action.attacker.position - 1), None)
         if previous is not None:
-            step['from'] = _participant_card(previous)
-        step['to'] = _participant_card(action.attacker)
+            step['from'] = _participant_card(previous, my_side)
+        step['to'] = _participant_card(action.attacker, my_side)
 
 
 def _perspective(values, my_side):

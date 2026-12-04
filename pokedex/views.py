@@ -167,13 +167,16 @@ def gacha_view(request):
 					0,
 					CAPTURE_COOLDOWN_SECONDS - (time.time() - now),
 				)
-				context['pokemon_revelacao'] = list(
-					EspeciePokemon.objects.filter(sprite_url__isnull=False)
+				# Silhuetas da revelação. ⚠ A chave continua 'sprite_url' (o site.js lê
+				#   candidate.sprite_url), mas o valor é especie.sprite: GIF se houver, senão o PNG.
+				context['pokemon_revelacao'] = [
+					{'nome': especie_candidata.nome, 'sprite_url': especie_candidata.sprite}
+					for especie_candidata in EspeciePokemon.objects.filter(sprite_url__isnull=False)
 					.exclude(sprite_url='')
 					.exclude(pk=pokemon_capturado.especie_id)
 					.order_by('?')
-					.values('nome', 'sprite_url')[:12]
-				)
+					.only('nome', 'sprite_url', 'gif_frente_url')[:12]
+				]
 
 	context['moedas'] = perfil.moedas
 	context['sem_moedas'] = perfil.moedas < GACHA_COST

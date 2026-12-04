@@ -174,6 +174,6 @@ def resumo_especie(especie):
     return {
         'id': especie.pk,
         'nome': especie.nome,
-        'sprite': especie.sprite_url or '',
+        'sprite': especie.sprite,   # GIF animado se houver, senão o PNG
         'cry': especie.cry_url or '',
     }

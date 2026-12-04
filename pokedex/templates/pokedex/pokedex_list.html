@@ -31,7 +31,7 @@
 <div class="collection-grid">
   {% for pokemon in pokemons %}
   <article class="poke-card poke-card--{{ pokemon.raridade|default:'comum'|slugify }}">
-    <div class="poke-card__visual">{% if pokemon.sprite_url %}<img src="{{ pokemon.sprite_url }}" alt="Sprite de {{ pokemon.nome }}" loading="lazy">{% else %}<span aria-hidden="true">◉</span>{% endif %}</div>
+    <div class="poke-card__visual">{% if pokemon.sprite %}<img src="{{ pokemon.sprite }}" alt="Sprite de {{ pokemon.nome }}" loading="lazy">{% else %}<span aria-hidden="true">◉</span>{% endif %}</div>
     <div class="poke-card__body"><span class="poke-card__number">#{{ pokemon.pokeapi_id|stringformat:'03d' }}</span><h2 class="poke-card__name">{{ pokemon.nome }}</h2><div class="poke-card__meta"><span class="rarity rarity--{{ pokemon.raridade|default:'comum'|slugify }}">{{ pokemon.raridade|default:'Comum' }}</span></div></div>
   </article>
   {% empty %}

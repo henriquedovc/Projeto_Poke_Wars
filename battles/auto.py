@@ -263,7 +263,7 @@ def _summary(battle, balls_thrown=(), notes=()):
     return {
         'battle_id': battle.pk,
         'species': wild.species.nome,
-        'sprite': wild.species.sprite_url or '',
+        'sprite': wild.species.sprite,   # GIF animado se houver (EspeciePokemon.sprite)
         'level': wild.level,
         'species_rarity': species_rarity,
         'species_rarity_label': RARITY_LABELS[species_rarity],

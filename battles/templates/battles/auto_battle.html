@@ -21,7 +21,7 @@
     <ol class="auto-team">
       {% for pokemon in equipe %}
       <li class="auto-team__member{% if pokemon.desmaiado %} is-fainted{% endif %}" title="{{ pokemon.apelido|default:pokemon.especie.nome }}, NV. {{ pokemon.nivel }}{% if pokemon.desmaiado %} (desmaiado){% endif %}">
-        {% if pokemon.especie.sprite_url %}<img src="{{ pokemon.especie.sprite_url }}" alt="">{% endif %}
+        {% if pokemon.especie.sprite %}<img src="{{ pokemon.especie.sprite }}" alt="">{% endif %}
         <span>{{ pokemon.apelido|default:pokemon.especie.nome }}</span>
         <span class="auto-team__level">NV. {{ pokemon.nivel }}</span>
       </li>

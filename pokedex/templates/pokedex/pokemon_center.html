@@ -14,7 +14,7 @@
 <ul class="center-list" aria-label="Pokémon desmaiados">
   {% for pokemon in desmaiados %}
   <li class="pixel-panel team-slot is-fainted">
-    <div class="team-slot__sprite">{% if pokemon.especie.sprite_url %}<img src="{{ pokemon.especie.sprite_url }}" alt="" loading="lazy">{% endif %}</div>
+    <div class="team-slot__sprite">{% if pokemon.especie.sprite %}<img src="{{ pokemon.especie.sprite }}" alt="" loading="lazy">{% endif %}</div>
     <div class="team-slot__body">
       <a class="team-slot__name" href="{% url 'pokemon_detail' pokemon.pk %}">{{ pokemon.apelido|default:pokemon.especie.nome }}</a>
       <span class="team-slot__meta">NV. {{ pokemon.nivel }}{% if pokemon.posicao_equipe %} · equipe #{{ pokemon.posicao_equipe }}{% endif %}</span>
